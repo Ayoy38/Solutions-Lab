@@ -230,6 +230,7 @@ u.und{text-decoration:underline;text-decoration-color:var(--gold);text-decoratio
    ===================================================================== */
 const FIREBASE_CONFIG = { apiKey: "AIzaSyDRrJAOQIo-JxPpkjAa9K9rQNJpXYeSDOg", authDomain: "gen-lang-client-0244358424.firebaseapp.com", projectId: "gen-lang-client-0244358424", storageBucket: "gen-lang-client-0244358424.firebasestorage.app", messagingSenderId: "1092035885523", appId: "1:1092035885523:web:a508545f427ebf84491726" };
 const FB_COLLECTION = "solutionLab_students";
+const FIREBASE_DB = "ai-studio-missayoya-a965264c-05aa-42db-8bc3-acf9ab540f4e"; // named Firestore database
 
 /* ---------------- helpers ---------------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1155,15 +1156,14 @@ function go(i) {
 /* =====================================================================
    STUDENTS + FIREBASE
    ===================================================================== */
-let student = store.get('student', null), db = null, docId = store.get('docId', null);
+let FB = null, student = store.get('student', null), db = null, docId = store.get('docId', null);
 async function initFirebase() {
   if (!FIREBASE_CONFIG) return;
-  const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   try {
-    await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
-    await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
-    await load('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
-    firebase.initializeApp(FIREBASE_CONFIG); db = firebase.firestore();
+    const V = 'https://www.gstatic.com/firebasejs/10.14.1/';
+    const A = await import(V + 'firebase-app.js'), F = await import(V + 'firebase-firestore.js'), U = await import(V + 'firebase-auth.js');
+    const app = A.initializeApp(FIREBASE_CONFIG);
+    FB = { F, U, auth: U.getAuth(app) }; db = F.getFirestore(app, FIREBASE_DB);
   } catch (e) { console.warn('Firebase not loaded', e); }
 }
 let fbReady = initFirebase();
@@ -1171,12 +1171,12 @@ async function registerStudent(name, cls) {
   student = { name, cls, at: new Date().toISOString() }; store.set('student', student);
   const local = store.get('roster', []); local.push(student); store.set('roster', local);
   await fbReady; docId = null;
-  if (db) try { const r = await db.collection(FB_COLLECTION).add({ name, cls, lesson: 'Lesson 1', startedAt: firebase.firestore.FieldValue.serverTimestamp(), step: 0 }); docId = r.id; store.set('docId', docId); } catch (e) { console.warn(e); }
+  if (db) try { const { F } = FB; const r = await F.addDoc(F.collection(db, FB_COLLECTION), { name, cls, lesson: 'Lesson 1', startedAt: F.serverTimestamp(), step: 0 }); docId = r.id; store.set('docId', docId); } catch (e) { console.warn(e); }
 }
 let saveT;
 function saveProgress(data) {
   if (!db || !docId) return; clearTimeout(saveT);
-  saveT = setTimeout(() => { db.collection(FB_COLLECTION).doc(docId).set({ ...data, stepName: S[cur].step, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(e => console.warn(e)); }, 600);
+  saveT = setTimeout(() => { const { F } = FB; F.setDoc(F.doc(db, FB_COLLECTION, docId), { ...data, stepName: S[cur].step, updatedAt: F.serverTimestamp() }, { merge: true }).catch(e => console.warn(e)); }, 600);
 }
 
 /* ---------- overlay screens ---------- */
@@ -1229,7 +1229,7 @@ function teacherLogin() {
       <div class="go"></div></div></div>`);
     m.querySelector('.x').onclick = () => { m.remove(); res(false); };
     m.querySelector('.go').appendChild(btn('Log In ➜', 'green', async () => {
-      try { await firebase.auth().signInWithEmailAndPassword($('#tE', m).value.trim(), $('#tP', m).value); m.remove(); res(true); }
+      try { await FB.U.signInWithEmailAndPassword(FB.auth, $('#tE', m).value.trim(), $('#tP', m).value); m.remove(); res(true); }
       catch (e) { bad('Wrong email or password'); }
     }));
     $('#overlay').appendChild(m);
@@ -1237,8 +1237,8 @@ function teacherLogin() {
 }
 async function teacherView() {
   await fbReady; let rows = [];
-  if (db && !firebase.auth().currentUser) { const ok = await teacherLogin(); if (!ok) return; }
-  if (db) { try { const s = await db.collection(FB_COLLECTION).orderBy('startedAt', 'desc').get(); rows = s.docs.map(d => d.data()).map(d => ({ name: d.name, cls: d.cls, at: d.startedAt ? d.startedAt.toDate().toLocaleString() : '', step: d.stepName || '', score: d.score != null ? `${d.score}/${d.total}` : '' })); } catch (e) { toast('Could not read online list'); } }
+  if (db) { try { await FB.auth.authStateReady(); } catch (e) {} if (!FB.auth.currentUser) { const ok = await teacherLogin(); if (!ok) return; } }
+  if (db) { try { const { F } = FB; const s = await F.getDocs(F.query(F.collection(db, FB_COLLECTION), F.orderBy('startedAt', 'desc'))); rows = s.docs.map(d => d.data()).map(d => ({ name: d.name, cls: d.cls, at: d.startedAt ? d.startedAt.toDate().toLocaleString() : '', step: d.stepName || '', score: d.score != null ? `${d.score}/${d.total}` : '' })); } catch (e) { toast('Could not read online list'); } }
   else rows = store.get('roster', []).map(r => ({ name: r.name, cls: r.cls, at: new Date(r.at).toLocaleString(), step: '', score: '' }));
   const m = h(`<div class="modalbg"><div class="modal glass" style="width:1150px;max-height:820px;display:flex;flex-direction:column"><button class="ibtn x">✕</button>
     <div class="big" style="text-align:center;margin-bottom:6px">👩‍🏫 Registered Students (${rows.length})</div>
