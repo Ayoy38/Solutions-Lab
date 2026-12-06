@@ -110,7 +110,7 @@ button{font-family:inherit;cursor:pointer;border:none;color:inherit}
   background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.03) 40%,rgba(255,255,255,.12));box-shadow:0 0 16px rgba(62,232,240,.45)}
 .tube::before{content:"";position:absolute;left:-4px;right:-4px;top:0;height:8px;border-radius:6px;border:3px solid rgba(220,250,255,.9);z-index:2}
 .liq{position:absolute;left:0;right:0;bottom:0;background:rgba(150,225,245,.28);border-top:2px solid rgba(220,255,255,.7);transition:height 1.2s ease,background 1s}
-.tube .letter{position:absolute;top:30px;left:50%;transform:translateX(-50%);width:50px;height:50px;border-radius:50%;background:rgba(4,40,50,.85);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;z-index:3}
+.tube .letter,.tubeimg .letter{position:absolute;top:30px;left:50%;transform:translateX(-50%);width:50px;height:50px;border-radius:50%;background:rgba(4,40,50,.85);border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;z-index:3}
 /* beaker */
 .beaker{position:relative;width:250px;height:290px;border:5px solid rgba(210,250,255,.85);border-top:none;border-radius:0 0 30px 30px;
   background:linear-gradient(90deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 40%,rgba(255,255,255,.12));box-shadow:0 0 18px rgba(62,232,240,.45)}
@@ -122,6 +122,9 @@ button{font-family:inherit;cursor:pointer;border:none;color:inherit}
 /* bottle */
 .bottle{position:relative;width:92px;height:190px;cursor:pointer;transition:transform .2s}
 .bottle:hover{transform:translateY(-6px)}
+.bottle > img{position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:100%;filter:drop-shadow(0 0 10px rgba(62,232,240,.45));pointer-events:none}
+.tubeimg{position:relative;width:90px;height:350px}.tubeimg img{height:100%;display:block;margin:0 auto;filter:drop-shadow(0 0 12px rgba(62,232,240,.5))}
+.rack{position:absolute;pointer-events:none;z-index:3;filter:drop-shadow(0 0 10px rgba(62,232,240,.4))}
 .bottle .cap{position:absolute;left:28px;top:20px;width:36px;height:18px;border-radius:5px;background:linear-gradient(90deg,#8a9aa0,#eef4f5 45%,#7d8c92)}
 .bottle .neck{position:absolute;left:31px;top:36px;width:30px;height:18px;border:3px solid rgba(210,250,255,.8);border-bottom:none;background:rgba(255,255,255,.08)}
 .bottle .body{position:absolute;left:4px;right:4px;top:52px;bottom:0;border:3px solid rgba(210,250,255,.85);border-radius:20px 20px 14px 14px;overflow:hidden;
@@ -166,12 +169,13 @@ select.good{background:#c9ffe6;border-color:#1fd18a}select.bad{background:#ffd6d
 .tile .drop{position:absolute;width:10px;height:10px;border-radius:50%;background:rgba(190,240,255,.95);box-shadow:0 0 6px #fff}
 .tile .tn{position:absolute;left:0;right:0;bottom:-36px;text-align:center;font-size:17px;font-weight:600;color:#dff}
 .tile.target{outline:4px dashed var(--gold);outline-offset:4px}
-.rtube{position:relative;width:58px;height:210px;border:3px solid rgba(210,250,255,.9);border-top:none;border-radius:0 0 30px 30px;overflow:hidden;cursor:pointer;background:rgba(255,255,255,.07);transition:transform .2s}
-.rtube.sel{transform:translateY(-16px);box-shadow:0 0 22px var(--gold);border-color:var(--gold)}
+.rtube{position:relative;width:62px;height:250px;cursor:pointer;transition:transform .2s}.rtube img{height:100%;display:block;margin:0 auto;filter:drop-shadow(0 0 8px rgba(62,232,240,.5))}
+.rtube.sel{transform:translateY(-10px)}.rtube.sel img{filter:drop-shadow(0 0 14px #ffc23a) drop-shadow(0 0 6px #ffc23a)}
 .rtube.used{opacity:.55}
-.rlabel{width:110px;text-align:center;font-size:16.5px;font-weight:600;margin-top:10px;line-height:1.1}
-.rod{position:absolute;width:12px;height:200px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.95),rgba(170,230,240,.6),rgba(255,255,255,.9));box-shadow:0 0 10px rgba(200,250,255,.8);z-index:9;transition:left .7s ease,top .7s ease,transform .7s;transform-origin:50% 100%}
-.rod.wet::after{content:"";position:absolute;bottom:-4px;left:-1px;width:14px;height:14px;border-radius:50%;background:rgba(190,240,255,.95)}
+.rlabel{width:110px;text-align:center;font-size:18px;font-weight:600;line-height:1.1;text-shadow:0 2px 4px rgba(0,0,0,.6)}
+.rod{position:absolute;width:16px;height:240px;filter:drop-shadow(0 0 8px rgba(200,250,255,.8));z-index:9;transition:left .7s ease,top .7s ease,transform .7s;transform-origin:50% 100%}
+.rod img{width:100%;height:100%;display:block}
+.rod.wet::after{content:"";position:absolute;bottom:-4px;left:1px;width:14px;height:14px;border-radius:50%;background:rgba(190,240,255,.95)}
 /* inputs */
 input.txt,textarea.txt{font-family:inherit;font-size:26px;padding:12px 20px;border-radius:18px;border:2px solid var(--line);background:rgba(230,252,253,.95);color:#06262d;outline:none}
 textarea.txt{font-size:22px;resize:none}
@@ -459,9 +463,7 @@ const SOL = {
 const SHELF = ['salt', 'vinegar', 'soapy', 'distilled', 'lemon', 'bakingsoda', 'carbonated', 'sugar', 'limewater', 'hcl', 'ammonia'];
 function bottle(k, opt = {}) {
   const s = SOL[k];
-  return `<div class="bottle" data-k="${k}">${opt.mag ? '<div class="mag">🔍</div>' : ''}<div class="cap"></div><div class="neck"></div>
-  <div class="body"><div class="liq" style="background:${s.liq}">${s.bub ? '<div class="bubbles"></div>' : ''}${s.foam ? '<div class="foam"></div>' : ''}</div>
-  <div class="label">${opt.name || s.n}</div></div></div>`;
+  return `<div class="bottle" data-k="${k}">${opt.mag ? '<div class="mag">🔍</div>' : ''}<img src="img/b-${k}.webp" alt="${s.n}"></div>`;
 }
 function beaker(id, level = 0, liq = 'rgba(150,225,245,.3)') {
   return `<div class="beaker" id="${id}"><div class="marks"><i>200 mL</i><i>150</i><i>100</i><i>50</i></div><div class="liq" style="height:${level}%;background:${liq}"></div></div>`;
@@ -608,7 +610,7 @@ screen({
     const wrap = h(`<div style="display:flex;justify-content:center;gap:90px;align-items:center;margin-top:10px"></div>`);
     const mk = (L, sim, tag) => {
       const e = h(`<div style="display:flex;align-items:center;gap:30px">
-        <div class="tube"><div class="letter">${L}</div><div class="liq" style="height:62%"></div></div>
+        <div class="tubeimg"><img src="img/test-tube-clear.webp" alt=""><div class="letter">${L}</div></div>
         <div class="lz hide" style="display:flex;flex-direction:column;align-items:center"></div></div>`);
       const lz = e.querySelector('.lz'); lz.appendChild(lens(270, sim)); lz.appendChild(h(`<div class="tag hide" style="width:290px">${tag}</div>`));
       return e;
@@ -633,11 +635,9 @@ screen({
   build(f) {
     const wrap = h(`<div style="position:relative;height:540px"></div>`);
     wrap.innerHTML = `<div style="position:absolute;left:190px;top:150px">${beaker('mkB', 0)}</div>
-      <div id="spoon" style="position:absolute;left:250px;top:40px;font-size:70px;opacity:0;transition:all .8s">🥄</div>
-      <div id="rodS" class="rod" style="left:330px;top:100px;opacity:0;height:280px"></div>
-      <div style="position:absolute;left:520px;top:250px;width:150px;height:180px;border:4px solid rgba(220,250,255,.8);border-radius:30px 30px 20px 20px;background:rgba(255,255,255,.07);overflow:hidden">
-        <div style="position:absolute;left:0;right:0;bottom:0;height:62%;background:repeating-radial-gradient(circle at 30% 30%,#fff 0 3px,#e8f2f4 3px 6px)"></div>
-        <div style="position:absolute;top:40%;left:15px;right:15px;background:#fff;color:#0b2b33;border-radius:8px;text-align:center;font-weight:700;font-size:22px;z-index:2">Sugar</div></div>
+      <img id="spoon" src="img/spoon-sugar.webp" style="position:absolute;left:190px;top:40px;width:240px;opacity:0;transition:all .8s">
+      <div id="rodS" class="rod" style="left:330px;top:100px;opacity:0;height:290px;width:18px"><img src="img/glass-rod.webp" alt=""></div>
+      <img src="img/sugar-jar.webp" style="position:absolute;left:490px;top:168px;width:185px;filter:drop-shadow(0 0 14px rgba(62,232,240,.5))">
       <div id="mkLens" class="hide" style="position:absolute;left:740px;top:-20px;display:flex;flex-direction:column;align-items:center;gap:12px"></div>`;
     f.main.appendChild(wrap);
     const lz = $('#mkLens', wrap); const sim = new Sim(250, 250, { gap: 6 }).add('water', 15).add('sugar', 6);
@@ -650,9 +650,9 @@ screen({
       btn('💧 Add Water', 'green', async (e, b) => { if (stage_ !== 0) return; stage_ = 1; liq.style.height = '72%'; sfx.swoosh(); b.classList.add('done'); next(1); }),
       btn('🥄 Add Sugar', '', async (e, b) => {
         if (stage_ !== 1) return toast('Add water first 💧'); stage_ = 2; b.classList.add('done');
-        const sp = $('#spoon', wrap); sp.style.opacity = 1; sp.style.transform = 'rotate(-35deg)';
+        const sp = $('#spoon', wrap); sp.style.opacity = 1; sp.style.transform = 'rotate(-18deg)';
         for (let i = 0; i < 26; i++) {
-          const g = h(`<div class="grain"></div>`); g.style.left = (250 + rnd(60, 160)) + 'px'; g.style.top = '120px'; wrap.appendChild(g); grains.push(g);
+          const g = h(`<div class="grain"></div>`); g.style.left = (250 + rnd(30, 140)) + 'px'; g.style.top = '120px'; wrap.appendChild(g); grains.push(g);
           g.animate([{ top: '120px' }, { top: (395 + rnd(-6, 30)) + 'px' }], { duration: 700 + rnd(0, 500), fill: 'forwards', easing: 'ease-in' });
         }
         sfx.drop(); await wait(900); sp.style.opacity = 0; next(2);
@@ -707,7 +707,7 @@ screen({
     const wrap = h(`<div style="position:relative;height:540px"></div>`);
     wrap.innerHTML = `<div id="pickers" style="position:absolute;left:30px;top:30px;display:flex;flex-direction:column;gap:22px"></div>
       <div style="position:absolute;left:420px;top:140px">${beaker('ytB', 72)}</div>
-      <div id="ytRod" class="rod" style="left:610px;top:90px;opacity:0;height:280px"></div>
+      <div id="ytRod" class="rod" style="left:610px;top:90px;opacity:0;height:290px;width:18px"><img src="img/glass-rod.webp" alt=""></div>
       <div id="ytName" class="tag hide" style="position:absolute;left:380px;top:450px;width:330px;font-size:24px"></div>
       <div style="position:absolute;left:800px;top:20px;width:430px">
         <div class="lbl" style="font-size:24px">My Solutions</div>
@@ -936,25 +936,30 @@ screen({
 /* ---------- 13. Virtual lab ---------- */
 const LAB = [['salt', 'Salt water', 'neutral'], ['carbonated', 'Carbonated water', 'acidic'], ['hcl', 'Dilute hydrochloric acid', 'acidic'], ['bakingsoda', 'Baking soda solution', 'alkaline'], ['ammonia', 'Dilute ammonia solution', 'alkaline']];
 const labDone = {};
+const SHORT = { salt: 'Salt water', carbonated: 'Carbonated water', hcl: 'Dilute HCl', bakingsoda: 'Baking soda', ammonia: 'Dilute ammonia' };
 screen({
   phase: 'investigate', step: 'Virtual Lab', title: 'Virtual Lab Experiment', icon: '🥽', girl: 'glass-rod',
   prompt: 'Safety first! Press Safety Check before you start.',
   build(f) {
     const wrap = h(`<div style="position:relative;height:550px"></div>`);
-    wrap.innerHTML = `<div id="rack" style="position:absolute;left:230px;top:-20px;display:flex;gap:40px;align-items:flex-start;padding:0 30px"></div>
-      <div style="position:absolute;left:220px;top:178px;width:820px;height:16px;border-radius:6px;background:linear-gradient(#e8f2f4,#7d8c92);box-shadow:0 0 10px rgba(62,232,240,.5)"></div>
-      <div id="tiles" style="position:absolute;left:60px;right:60px;top:300px;display:flex;justify-content:space-between"></div>
+    wrap.innerHTML = `<img class="rack" src="img/test-tube-rack-empty.webp" style="left:295px;top:86px;width:650px;z-index:1">
+      <div id="rack" style="position:absolute;left:0;top:0;width:1262px;height:340px;z-index:2"></div>
+      <img class="rack" src="img/test-tube-rack-front.webp" style="left:295px;top:86px;width:650px;z-index:3">
+      <div id="tiles" style="position:absolute;left:60px;right:60px;top:352px;display:flex;justify-content:space-between"></div>
       <div style="position:absolute;left:1095px;top:40px;display:flex;flex-direction:column;align-items:center">${beaker('washB', 60).replace('width:250px', '')}<div class="note" style="margin-top:6px">Washing beaker</div></div>
-      <div id="rod" class="rod" style="left:1180px;top:250px;transform:rotate(25deg)"></div>
+      <div id="rod" class="rod" style="left:1222px;top:150px;transform:rotate(18deg)"><img src="img/glass-rod.webp" alt=""></div>
       <div id="rodTag" class="tag" style="position:absolute;left:30px;top:30px;width:190px;font-size:18px">Glass rod:<br><b>clean ✨</b></div>`;
     f.main.appendChild(wrap);
     $('#washB', wrap).style.cssText = 'width:150px;height:170px';
     const rack = $('#rack', wrap), tiles = $('#tiles', wrap), rod = $('#rod', wrap), tag = $('#rodTag', wrap);
     let safe = false, loaded = null, dirty = false;
-    LAB.forEach(([k, n]) => {
-      const t = h(`<div style="display:flex;flex-direction:column;align-items:center"><div class="rtube" data-k="${k}"><div class="liq" style="height:60%;background:${SOL[k].liq}">${SOL[k].bub ? '<div class="bubbles"></div>' : ''}</div></div><div class="rlabel">${n}</div></div>`);
-      t.querySelector('.rtube').onclick = () => pickTube(k, t.querySelector('.rtube'));
-      rack.appendChild(t);
+    const HOLES = [177, 339, 500, 663, 825].map(x => 295 + x * .65); // hole centres of the rack image
+    LAB.forEach(([k, n], i) => {
+      const cx = HOLES[i];
+      const tb = h(`<div class="rtube" data-k="${k}" style="position:absolute;left:${cx - 31}px;top:0"><img src="img/test-tube-clear.webp" alt=""></div>`);
+      tb.onclick = () => pickTube(k, tb);
+      rack.appendChild(tb);
+      rack.appendChild(h(`<div class="rlabel" style="position:absolute;left:${cx - 55}px;top:296px;margin:0">${SHORT[k]}</div>`));
       const ti = h(`<div class="tile" data-k="${k}"><div class="ms r"><div class="spot"></div></div><div class="ms b"><div class="spot"></div></div><div class="tn">Group ${LAB.findIndex(x => x[0] === k) + 1}</div></div>`);
       ti.onclick = () => dropOn(ti);
       tiles.appendChild(ti);
@@ -1007,7 +1012,7 @@ screen({
         const wb = $('#washB', wrap), r = wb.getBoundingClientRect(), w = wrap.getBoundingClientRect(), s = r.width / wb.offsetWidth;
         rodTo((r.left - w.left) / s + 70, (r.top - w.top) / s - 60); await wait(800);
         rod.animate([{ marginLeft: '-8px' }, { marginLeft: '8px' }, { marginLeft: '-8px' }], { duration: 300, iterations: 3 }); sfx.swoosh(); await wait(1000);
-        rodTo(1180, 250, 25); dirty = false; tag.innerHTML = 'Glass rod:<br><b>clean ✨</b>'; toast('Clean & dry ✨', 'good');
+        rodTo(1222, 150, 18); dirty = false; tag.innerHTML = 'Glass rod:<br><b>clean ✨</b>'; toast('Clean & dry ✨', 'good');
         f.setPrompt('Tap the next test tube.');
       }),
       btn('↻ Reset', '', () => { Object.keys(labDone).forEach(k => delete labDone[k]); go(cur); })
