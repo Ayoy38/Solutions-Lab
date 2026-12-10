@@ -188,7 +188,7 @@ textarea.txt{font-size:22px;resize:none}
 u.und{text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:3px;color:var(--gold)}
 /* overlay screens */
 .full{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(2,22,27,.35)}
-.lcard{width:470px;height:300px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .2s}
+.lcard{width:450px;height:300px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;transition:transform .2s}
 .lcard:hover{transform:translateY(-6px) scale(1.02)}
 .lcard .num{font-size:22px;color:var(--gold);font-weight:600}
 .lcard h2{font-size:38px;line-height:1.1}
@@ -308,7 +308,7 @@ function confetti(n = 70) {
 /* =====================================================================
    PARTICLE ENGINE
    ===================================================================== */
-const PR = { water: 13, H: 19, OH: 19, A: 15, B: 15, AB: 13, sugar: 13, salt: 11, other: 9, gasA: 13 };
+const PR = { water: 13, H: 19, OH: 19, A: 15, B: 15, AB: 13, sugar: 13, salt: 11, other: 9, gasA: 13, dye: 11, co2: 14, hcl: 13, nh3: 13, soda: 10 };
 function sphere(ctx, x, y, r, light, dark) {
   const g = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
   g.addColorStop(0, '#ffffff'); g.addColorStop(.25, light); g.addColorStop(1, dark);
@@ -338,6 +338,11 @@ function drawP(ctx, p) {
     case 'sugar': sphere(ctx, x, y, PR.sugar, '#ffd1ec', '#e0559f'); break;
     case 'salt': sphere(ctx, x, y, PR.salt, '#f3f6f7', '#7f8d92'); break;
     case 'other': sphere(ctx, x, y, PR.other, '#c9d2d5', '#5a6569'); break;
+    case 'soda': sphere(ctx, x, y, PR.soda, '#fff3c9', '#c79a2e'); break;
+    case 'dye': sphere(ctx, x, y, PR.dye, '#a9c2ff', '#1738d6'); break;
+    case 'co2': { const dx = Math.cos(p.a) * 12, dy = Math.sin(p.a) * 12; sphere(ctx, x - dx, y - dy, 7.5, '#ff8f8f', '#b5081d'); sphere(ctx, x + dx, y + dy, 7.5, '#ff8f8f', '#b5081d'); sphere(ctx, x, y, 9, '#8a8f93', '#2a2e31'); break; }
+    case 'hcl': { const dx = Math.cos(p.a) * 10, dy = Math.sin(p.a) * 10; sphere(ctx, x - dx * .6, y - dy * .6, 11, '#8bf08e', '#139a2a'); sphere(ctx, x + dx * 1.1, y + dy * 1.1, 6.5, '#ffffff', '#b9c9cc'); break; }
+    case 'nh3': { sphere(ctx, x, y, 10.5, '#7aa2ff', '#1235c4'); for (let i = 0; i < 3; i++) { const an = p.a + i * 2.1; sphere(ctx, x + Math.cos(an) * 13, y + Math.sin(an) * 13, 5.5, '#ffffff', '#b9c9cc'); } break; }
   }
   if (p.glow) ctx.restore();
   if (p.flash > 0) { ctx.strokeStyle = `rgba(255,255,255,${p.flash})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 30 * (1.4 - p.flash), 0, 7); ctx.stroke(); }
@@ -351,7 +356,7 @@ class Sim {
     this.w = w; this.h = h; this.mode = opt.mode || 'liquid'; this.speed = opt.speed || 1; this.ps = [];
     this.c = document.createElement('canvas'); this.c.width = w * 2; this.c.height = h * 2;
     this.c.style.width = w + 'px'; this.c.style.height = h + 'px';
-    this.ctx = this.c.getContext('2d'); this.ctx.scale(2, 2); this.boost = 0; this.gap = opt.gap ?? 8;
+    this.ctx = this.c.getContext('2d'); this.ctx.scale(2, 2); this.boost = 0; this.gap = opt.gap ?? 8; this.top = 0; this.floor = 0;
     sims.add(this);
   }
   add(t, n = 1, o = {}) {
@@ -375,11 +380,13 @@ class Sim {
     return this;
   }
   step() {
+    if (this.hasGone) { this.ps = this.ps.filter(p => !p.gone); this.hasGone = false; }
     const ps = this.ps, sp = this.speed * (this.boost > 0 ? 3 : 1);
     if (this.boost > 0) this.boost--;
     for (const p of ps) {
       p.a += p.va * sp;
       if (p.flash > 0) p.flash -= .03;
+      if (p.up) { p.x += Math.sin(perf * 2.2 + p.ph) * .6 + p.vx * .25; p.y -= 1.7; if (p.y < -30) { p.gone = true; this.hasGone = true; } continue; }
       if (p.target) {
         const q = p.target, dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
         p.x += dx / d * 2.6; p.y += dy / d * 2.6; continue;
@@ -396,11 +403,11 @@ class Sim {
       p.x += p.vx * (this.mode === 'gas' ? this.speed : 1); p.y += p.vy * (this.mode === 'gas' ? this.speed : 1);
       const r = radius(p);
       if (p.x < r) { p.x = r; p.vx = Math.abs(p.vx); } if (p.x > this.w - r) { p.x = this.w - r; p.vx = -Math.abs(p.vx); }
-      if (p.y < r) { p.y = r; p.vy = Math.abs(p.vy); } if (p.y > this.h - r) { p.y = this.h - r; p.vy = -Math.abs(p.vy); }
+      if (p.y < this.top + r) { p.y = this.top + r; p.vy = Math.abs(p.vy); } if (p.y > this.h - this.floor - r) { p.y = this.h - this.floor - r; p.vy = -Math.abs(p.vy); }
     }
     if (this.mode === 'liquid') {
       for (let i = 0; i < ps.length; i++) for (let j = i + 1; j < ps.length; j++) {
-        const a = ps[i], b = ps[j]; if (a.target || b.target) continue;
+        const a = ps[i], b = ps[j]; if (a.target || b.target || a.up || b.up) continue;
         const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || .01, min = radius(a) + radius(b) + this.gap;
         if (d < min) { const f = (min - d) / d * .25; a.x -= dx * f; a.y -= dy * f; b.x += dx * f; b.y += dy * f; a.vx -= dx * .004; a.vy -= dy * .004; b.vx += dx * .004; b.vy += dy * .004; }
       }
@@ -417,7 +424,7 @@ class Sim {
       }
     }
   }
-  draw() { const c = this.ctx; c.clearRect(0, 0, this.w, this.h); for (const p of this.ps) drawP(c, p); }
+  draw() { const c = this.ctx; c.clearRect(0, 0, this.w, this.h); for (const p of this.ps) { drawP(c, p); if (p.lock) { c.font = '17px sans-serif'; c.textAlign = 'center'; c.fillText('🔒', p.x, p.y - 12); } } }
   pairUp(done) {
     const Hs = this.ps.filter(p => p.t === 'H'), OHs = this.ps.filter(p => p.t === 'OH');
     const n = Math.min(Hs.length, OHs.length);
@@ -483,12 +490,12 @@ function ionSim(k, w, h) {
 /* =====================================================================
    SCREENS
    ===================================================================== */
-const PHASES = [
+let PHASES = [
   { id: 'explore', name: 'Explore', icon: '⚗️' },
   { id: 'investigate', name: 'Investigate', icon: '🔍' },
   { id: 'apply', name: 'Apply', icon: '✔️' }
 ];
-const S = [];
+let S = [];
 function screen(o) { S.push(o); }
 function frame(o) {
   screenEl.innerHTML = `
@@ -1055,7 +1062,7 @@ screen({
 });
 
 /* ---------- 15. Apply ---------- */
-const Q = [
+const Q1 = [
   { t: 'Complete', q: 'According to the type of solutions, vinegar is considered an {0} solution, while limewater is considered an {1} solution.', opts: ['acidic', 'neutral', 'alkaline'], ans: ['acidic', 'alkaline'], vis: () => `<div class="row" style="gap:40px;transform:scale(1.5);transform-origin:center bottom">${bottle('vinegar')}${bottle('limewater')}</div>` },
   { t: 'Complete', q: 'The tool that is used to determine if a solution is acidic, alkaline, or neutral is called {0}.', opts: ['litmus paper', 'glass rod', 'safety goggles'], ans: ['litmus paper'], vis: () => `<div style="font-size:120px">❓🔬</div>` },
   { t: 'Choose the correct answer', q: 'Which of the following solutions turns the blue litmus paper into red?', mc: ['a) Soapy water', 'b) Salt water', 'c) Limewater', 'd) Lemon juice'], ans: 3, vis: () => `<div style="position:relative;width:250px;height:360px">${beaker('qb', 60)}<div class="strip b" style="left:110px;top:-40px;height:250px"><div class="wet toRed" style="height:55%;transition:none"></div></div></div>` },
@@ -1064,8 +1071,9 @@ const Q = [
   { t: 'Give a reason', q: 'The color of both red and blue litmus paper do not change when they are placed in sugar water.', open: 'Because sugar water is a <b>neutral</b> solution.', vis: () => `<div style="transform:scale(1.7);transform-origin:center bottom">${bottle('sugar')}</div>` },
   { t: 'What happens when…?', q: 'Red litmus paper is placed in ammonia solution.', open: 'It turns <b style="color:#7f9cff">blue</b>, because ammonia solution is an <b>alkaline</b> solution.', vis: () => `<div style="transform:scale(1.7);transform-origin:center bottom">${bottle('ammonia')}</div>` }
 ];
+let Q = Q1;
 let qi = 0, score = {};
-screen({
+const APPLY = {
   phase: 'apply', step: 'Apply Your Knowledge', title: 'Apply Your Knowledge', icon: '✅',
   build(f) {
     if (qi >= Q.length) return finish(f);
@@ -1099,6 +1107,13 @@ screen({
         blanks.forEach((b, i) => { b.style.color = val[i] === q.ans[i] ? '#5dffb5' : '#ff8a95'; });
         finishQ(ok, 'Answer: ' + q.ans.map(a => `<b>${a}</b>`).join(' , '));
       });
+    } else if (q.multi) {
+      const picks = new Set(); const cs = q.multi.map((o, i) => { const c = h(`<div class="chip" style="width:300px;justify-content:center">${o}</div>`); c.onclick = () => { if (answered) return; sfx.click(); picks.has(i) ? picks.delete(i) : picks.add(i); c.classList.toggle('sel', picks.has(i)); }; opts.appendChild(c); return c; });
+      checkB = btn('Check Answer', 'green', () => {
+        if (!picks.size) return toast('Choose at least one 👆');
+        cs.forEach((c, i) => { c.classList.remove('sel'); if (q.ans.includes(i)) c.classList.add('good'); else if (picks.has(i)) c.classList.add('bad'); });
+        finishQ(q.ans.length === picks.size && q.ans.every(i => picks.has(i)), 'Answers: ' + q.ans.map(i => `<b>${q.multi[i]}</b>`).join(' , '));
+      });
     } else if (q.mc) {
       let pick = -1; const cs = q.mc.map((o, i) => { const c = h(`<div class="chip" style="${q.mc.length > 2 ? 'width:300px;justify-content:center' : 'font-size:34px;padding:10px 50px'}">${o}</div>`); c.onclick = () => { if (answered) return; sfx.click(); pick = i; cs.forEach(x => x.classList.remove('sel')); c.classList.add('sel'); }; opts.appendChild(c); return c; });
       checkB = btn('Check Answer', 'green', () => {
@@ -1119,7 +1134,8 @@ screen({
     }
     f.bar.appendChild(checkB);
   }
-});
+};
+screen(APPLY);
 function finish(f) {
   const tot = Q.length, sc = Object.values(score).reduce((a, b) => a + b, 0);
   const stars = sc >= tot ? 3 : sc >= tot - 2 ? 2 : 1;
@@ -1127,16 +1143,647 @@ function finish(f) {
     <div style="font-size:90px">${'⭐'.repeat(stars)}</div>
     <div class="big" style="font-size:44px;margin:6px 0">Well done, ${student.name || 'scientist'}!</div>
     <div style="font-size:30px">You scored <b style="color:#ffc23a;font-size:44px">${sc} / ${tot}</b></div>
-    <div style="font-size:22px;margin-top:14px;color:#a7f3ff">You finished Lesson 1: Grouping Solutions 🧪</div></div>`;
-  f.bar.append(btn('↻ Try the Questions Again', '', () => { qi = 0; score = {}; go(cur); }), btn('🏠 Lessons', 'gold', () => showLessons()));
+    <div style="font-size:22px;margin-top:14px;color:#a7f3ff">You finished ${LN.name} ${LN.emoji}</div></div>`;
+  f.bar.append(btn('↻ Try the Questions Again', '', () => { qi = 0; score = {}; go(cur); }));
+  if (LN.enrichIdx != null) f.bar.append(btn('⭐ Enrichment (optional)', 'green', () => go(LN.enrichIdx)));
+  f.bar.append(btn('🏠 Lessons', 'gold', () => showLessons()));
   confetti(120); sfx.good(); cheer();
-  saveProgress({ score: sc, total: tot, finished: true });
+  saveProgress({ ['score' + LN.id]: sc + '/' + tot, ['done' + LN.id]: true });
 }
+
+/* =====================================================================
+   LESSON 2 — What Is Dissolved in Solutions?
+   ===================================================================== */
+const S1 = S, PHASES1 = PHASES;
+S = [];
+const PHASES2 = PHASES = [
+  { id: 'warm', name: 'Warm-up', icon: '☀️' },
+  { id: 'explore', name: 'Explore', icon: '⚗️' },
+  { id: 'investigate', name: 'Investigate', icon: '🔍' },
+  { id: 'apply', name: 'Apply', icon: '✔️' },
+  { id: 'enrich', name: 'Enrichment', icon: '⭐' }
+];
+const alive = el => el && el.isConnected;
+function evapWhere(sim, pred, gap = 380, start = 0) {
+  sim.ps.filter(pred).forEach((p, i) => setTimeout(() => { p.up = true; p.vx = rnd(-1, 1); }, start + i * gap));
+}
+function absImg(src, css) { return `<img src="img/${src}.webp" alt="" style="position:absolute;${css}">`; }
+function zoomLens(wrap, sim, left, top, size, label) {
+  const L = lens(size, sim); L.style.position = 'absolute'; L.style.left = left + 'px'; L.style.top = top + 'px';
+  const t = h(`<div class="tag" style="position:absolute;left:${left - 20}px;top:${top + size + 6}px;width:${size + 40}px;font-size:22px">${label}</div>`);
+  wrap.append(L, t); return [L, t];
+}
+
+/* ---- W1. The puddle ---- */
+screen({
+  phase: 'warm', step: 'Where Did the Water Go?', title: 'Where Did the Water Go?', icon: '💧',
+  prompt: 'A puddle was on the floor this morning. Look at it after some time… 🤔',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = `<div id="sun" style="position:absolute;left:470px;top:0;font-size:120px;opacity:.12;transition:opacity 1.5s">☀️</div>` +
+      absImg('l2-puddle', 'left:60px;top:200px;width:620px;transition:opacity 9s linear') ;
+    f.main.appendChild(wrap);
+    const pud = $('img', wrap), sun = $('#sun', wrap);
+    const sim = new Sim(320, 320, { mode: 'liquid', gap: 5 }); sim.add('water', 17);
+    const [L, T] = zoomLens(wrap, sim, 810, 40, 320, '🔍 Zoom in: water particles'); L.style.display = T.style.display = 'none';
+    let run = false;
+    f.bar.append(
+      btn('🔍 Zoom In', 'green', () => { L.style.display = T.style.display = ''; sfx.swoosh(); }),
+      btn('☀️ Wait and watch', 'gold', () => {
+        if (run) return; run = true; L.style.display = T.style.display = ''; sun.style.opacity = 1; pud.style.opacity = 0;
+        evapWhere(sim, p => p.t === 'water', 450);
+        setTimeout(() => {
+          if (!alive(wrap)) return; sfx.good();
+          revealCard(f.main, 'The water changed into <b>water vapor</b> 💨 and went up into the air.<br>The puddle did not vanish — it <b>evaporated</b>!', 392);
+          f.setPrompt('Where did the water go? Into the air as vapor!'); markDone();
+        }, 17 * 450 + 3200);
+      }),
+      btn('↻ Again', '', () => go(cur))
+    );
+  }
+});
+
+/* ---- W2. Sea water ---- */
+screen({
+  phase: 'warm', step: 'Salty Sea Water', title: 'What If It Was Sea Water?', icon: '🌊',
+  prompt: 'A puddle of <b>salty sea water</b> is left in the sun. What do you think will stay behind?',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = absImg('l2-sea', 'left:50px;top:110px;width:560px;transition:opacity 8s linear') + absImg('l2-saltlake', 'left:50px;top:200px;width:560px;opacity:0;transition:opacity 8s linear') +
+      `<div id="sun" style="position:absolute;left:470px;top:-6px;font-size:110px;opacity:.12;transition:opacity 1.5s">☀️</div>`;
+    f.main.appendChild(wrap);
+    const [sea, lake] = $$('img', wrap), sun = $('#sun', wrap);
+    const sim = new Sim(320, 320, { mode: 'liquid', gap: 5 }); sim.add('water', 15).add('salt', 6);
+    const [L, T] = zoomLens(wrap, sim, 810, 40, 320, '🔍 Zoom in: water + salt'); 
+    let pick = null, run = false; const go_ = btn('☀️ Let the sun work', 'gold', () => {
+      if (!pick) return toast('Choose your prediction first 👆');
+      if (run) return; run = true; sun.style.opacity = 1; sea.style.opacity = .1; lake.style.opacity = 1;
+      evapWhere(sim, p => p.t === 'water', 430);
+      sim.ps.filter(p => p.t === 'salt').forEach((p, i) => { p.target = { x: 50 + i * 44, y: 296 }; });
+      setTimeout(() => {
+        if (!alive(wrap)) return; sfx.good();
+        pick === 'salt' ? good('Your prediction was right! 🎉') : toast('Now you know! 😉', 'good');
+        revealCard(f.main, 'The water evaporated 💨 but the <b>salt stayed behind</b> — that is how salt is made from sea water!', 392);
+        markDone();
+      }, 15 * 430 + 3200);
+    });
+    const chips = [['Nothing will stay', 'none'], ['The salt will stay', 'salt']].map(([t, k]) => btn(t, '', (e, b) => { if (run) return; pick = k; chips.forEach(c => c.classList.remove('done')); b.classList.add('done'); }));
+    f.bar.append(...chips, go_, btn('↻ Again', '', () => go(cur)));
+  }
+});
+
+/* ---- W3. Dyeing clothes ---- */
+screen({
+  phase: 'warm', step: 'How to Dye Clothes', title: 'How Do We Dye Clothes?', icon: '👕',
+  prompt: 'Let\'s dye a white T-shirt! Follow the steps one by one.',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = `<div id="sun" style="position:absolute;left:560px;top:-8px;font-size:100px;opacity:0;transition:opacity 1s">☀️</div>
+      <div id="shirt" style="position:absolute;left:420px;top:110px;width:170px;height:185px;transition:left 1.1s,top 1.1s;z-index:1">
+        ${absImg('l2-shirt-white', 'left:0;top:0;width:100%')}${absImg('l2-shirt-blue', 'left:0;top:0;width:100%;opacity:0;transition:opacity 2.5s')}</div>
+      <div id="dB" style="position:absolute;left:60px;top:240px;z-index:2">${beaker('dyeB', 55)}</div>
+      ${absImg('l2-dye', 'left:330px;top:260px;height:170px;transition:all 1s;z-index:3')}
+      ${absImg('l2-fixative', 'left:700px;top:290px;height:170px;transition:all 1s;z-index:3')}
+      <div id="lockTag" class="tag hide" style="position:absolute;left:480px;top:480px;width:260px;font-size:21px">🧴 Fixative</div>`;
+    f.main.appendChild(wrap);
+    const B = $('#dyeB', wrap); B.style.width = '210px'; B.style.height = '220px'; $('.marks', B).remove();
+    const liq = $('.liq', B), shirt = $('#shirt', wrap), blue = $$('img', shirt)[1], sun = $('#sun', wrap);
+    const [dyeBot, fixBot] = $$('img', wrap).slice(2);
+    const sim = new Sim(320, 320, { mode: 'liquid', gap: 5 }); sim.add('water', 15);
+    const [L, T] = zoomLens(wrap, sim, 900, 40, 320, '🔍 Zoom in');
+    const band = i => ({ x: 40 + i * 40, y: 292 });
+    const dyes = () => sim.ps.filter(p => p.t === 'dye');
+    const BLUE = 'rgba(40,80,235,.6)';
+    let st = 0, busy = false;
+    const grains = (x, y, y2, col, n = 16) => { for (let i = 0; i < n; i++) { const g = h(`<div class="grain" style="background:${col}"></div>`); g.style.left = (x + rnd(0, 50)) + 'px'; g.style.top = y + 'px'; wrap.appendChild(g); g.animate([{ top: y + 'px', opacity: 1 }, { top: (y2 + rnd(-6, 20)) + 'px', opacity: 1 }], { duration: 700 + rnd(0, 400), fill: 'forwards', easing: 'ease-in' }); setTimeout(() => g.remove(), 1500); } sfx.drop(); };
+    const dry = async lock => {
+      evapWhere(sim, p => p.t === 'water', 220); dyes().forEach((p, i) => { p.target = band(i); });
+      await wait(sim.ps.filter(p => p.t === 'water').length * 220 + 2600); sim.floor = 0;
+      if (lock) { dyes().forEach(p => p.lock = true); sfx.good(); }
+    };
+    const steps = [
+      ['1️⃣ Dissolve the dye in water', async () => {
+        dyeBot.style.left = '230px'; dyeBot.style.top = '130px'; dyeBot.style.transform = 'rotate(-120deg)'; await wait(1000);
+        grains(120, 215, 330, '#1738d6'); await wait(900); liq.style.background = BLUE;
+        sim.add('dye', 7, { x: 160, y: 30 }); dyeBot.style.opacity = 0;
+        return 'The dye <b>dissolved</b> in the water ➜ a coloured <b>solution</b>. The dye particles spread between the water particles.';
+      }],
+      ['2️⃣ Dip the white T-shirt', async () => {
+        shirt.style.left = '80px'; shirt.style.top = '120px'; await wait(1200); shirt.style.top = '258px'; await wait(1300);
+        blue.style.opacity = .85; liq.style.height = '45%'; await wait(2600);
+        return 'The cloth <b>soaked up</b> the whole solution — the water <b>and</b> the dye.';
+      }],
+      ['3️⃣ Dry it in the sun ☀️', async () => {
+        shirt.style.top = '110px'; shirt.style.left = '420px'; await wait(1300); liq.style.background = 'rgba(150,225,245,.28)'; liq.style.height = '30%'; blue.style.opacity = 1;
+        sun.style.opacity = 1; await dry(false);
+        return 'The water <b>evaporated</b> into the air, but the <b>dye stayed</b> in the cloth. 🎨';
+      }],
+      ['4️⃣ Wash it with water 💧', async () => {
+        shirt.style.left = '80px'; shirt.style.top = '120px'; sun.style.opacity = .12; await wait(1200); shirt.style.top = '258px'; liq.style.height = '55%'; await wait(1200);
+        sim.floor = 0; sim.add('water', 12, { x: 160, y: 40 }); dyes().forEach(p => { p.target = null; p.vx = rnd(-1, 1); p.vy = rnd(-1, 1); });
+        blue.style.opacity = .12; liq.style.background = 'rgba(90,130,240,.4)'; await wait(2600);
+        return '😟 The colour washed away! The dye is <b>dissolvable</b>, so it <b>dissolved in the water again</b>.';
+      }],
+      ['5️⃣ Dye it again + add the fixative 🧴', async () => {
+        shirt.style.top = '110px'; shirt.style.left = '420px'; liq.style.background = 'rgba(150,225,245,.28)'; liq.style.height = '55%'; await wait(1300);
+        blue.style.opacity = 1; sim.floor = 44; fixBot.style.left = '640px'; fixBot.style.top = '90px'; fixBot.style.transform = 'rotate(-120deg)'; await wait(1000);
+        grains(520, 200, 290, '#e8d9ff', 10); $('#lockTag', wrap).classList.remove('hide'); await wait(700);
+        sun.style.opacity = 1; await dry(true); sun.style.opacity = .12;
+        return 'The fixative <b>locked</b> the dye 🔒 — now the dye is <b>not dissolvable</b> in water any more.';
+      }],
+      ['6️⃣ Wash it again 💧', async () => {
+        shirt.style.left = '80px'; shirt.style.top = '120px'; await wait(1200); shirt.style.top = '258px'; await wait(1000);
+        sim.add('water', 12, { x: 160, y: 40 }); await wait(2800);
+        return '✅ The water stays <b>clear</b> and the colour stays on the cloth. First we make the dye <b>dissolvable</b> to get in, then we <b>lock</b> it so it cannot dissolve again.';
+      }]
+    ];
+    const nb = btn(steps[0][0], 'green', async (e, b) => {
+      if (busy) return; if (st >= steps.length) return; busy = true; b.disabled = true;
+      const msg = await steps[st][1](); f.setPrompt(msg); st++; busy = false; b.disabled = false;
+      if (st < steps.length) b.innerHTML = steps[st][0]; else { b.classList.add('done'); b.innerHTML = 'Finished'; b.disabled = true; markDone(); good('Great dyeing! 🎨'); }
+    });
+    f.bar.append(nb, btn('↻ Start over', '', () => go(cur)));
+  }
+});
+
+/* ---- E1. Is the sugar really gone? ---- */
+screen({
+  phase: 'explore', step: 'Is the Sugar Gone?', title: 'Is the Sugar Really Gone?', icon: '🍬',
+  prompt: 'We stirred sugar into water and it disappeared. Is it really gone? How can we find out?',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = absImg('l2-sugarglass', 'left:60px;top:30px;height:330px') + absImg('l2-taste', 'left:370px;top:0;height:370px;opacity:0;transition:opacity .8s');
+    f.main.appendChild(wrap);
+    const taste = $$('img', wrap)[1];
+    const sim = new Sim(300, 300, { mode: 'liquid', gap: 6 }); sim.add('water', 14).add('sugar', 5);
+    const [L, T] = zoomLens(wrap, sim, 900, 20, 300, '🔍 Zoom in: sugar water'); L.style.display = T.style.display = 'none';
+    let tasted = false;
+    f.bar.append(
+      btn('👅 Taste it (in the story)', 'green', () => {
+        if (tasted) return; tasted = true; taste.style.opacity = 1; sfx.good();
+        revealCard(f.main, 'It tastes <b>sweet</b> 🍬 — so the sugar is <b>still there</b>!<br>The disappearance of the sugar is only <b style="color:#5dffb5">apparent</b>, not real.', 380);
+        f.setPrompt('Sugar is still present in water. We can check by tasting the solution and finding that it is sweet.');
+        markDone();
+      }),
+      btn('🔍 Zoom In', '', () => { L.style.display = T.style.display = ''; sfx.swoosh(); }),
+      btn('↻ Again', '', () => go(cur))
+    );
+    wrap.appendChild(h(`<div class="note" style="position:absolute;left:60px;top:370px;font-size:19px;font-style:normal;color:#ffd76a">⚠️ In the lab we <b>never</b> taste anything!</div>`));
+  }
+});
+
+/* ---- E2. Separating by evaporation ---- */
+screen({
+  phase: 'explore', step: 'Separating by Evaporation', title: 'Separating the Dissolved Substance', icon: '🔥',
+  prompt: 'Can we get the dissolved substance back out of a solution?',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = absImg('l2-setup', 'left:30px;top:30px;width:560px') +
+      `<div id="dl" style="position:absolute;left:182px;top:60px;width:290px;height:42px;border-radius:50%;background:rgba(150,215,240,.7);box-shadow:inset 0 -4px 8px rgba(255,255,255,.4);transition:transform 6s linear,opacity 6s"></div>
+       <div id="fl" class="hide" style="position:absolute;left:290px;top:330px;font-size:64px">🔥</div>
+       <div class="glass fade" style="position:absolute;left:650px;top:30px;width:580px;padding:22px 28px;font-size:29px;line-height:1.4"><ul id="pts" style="list-style:none;display:flex;flex-direction:column;gap:18px"></ul></div>`;
+    f.main.appendChild(wrap);
+    const pts = $('#pts', wrap), dl = $('#dl', wrap), fl = $('#fl', wrap);
+    const P = ['The dissolved substance can be <b style="color:#5dffb5">separated</b> from the solution by <b style="color:#ff8a95">evaporating the solution</b>.',
+      'The solution is <b>heated</b> until the water changes from a <b>liquid</b> into <b>vapor</b> that rises into the air.',
+      'The result after evaporation <b>differs</b> according to the <b>type</b> of the dissolved substance. 🤔'];
+    let n = 0, hot = false;
+    const add = () => { if (n >= P.length) return; pts.appendChild(h(`<li class="fade">• ${P[n++]}</li>`)); sfx.pop && sfx.pop(); };
+    add();
+    const steam = setInterval(() => {
+      if (!alive(wrap)) return clearInterval(steam); if (!hot) return;
+      const s = h(`<div style="position:absolute;left:${230 + rnd(0, 150)}px;top:50px;font-size:34px;opacity:.85">💨</div>`); wrap.appendChild(s);
+      s.animate([{ transform: 'translateY(0)', opacity: .85 }, { transform: 'translateY(-60px)', opacity: 0 }], { duration: 1800 }).onfinish = () => s.remove();
+    }, 420);
+    f.bar.append(
+      btn('🔥 Heat the solution', 'green', async (e, b) => {
+        if (hot) return; hot = true; b.classList.add('done'); fl.classList.remove('hide'); sfx.swoosh();
+        dl.style.transform = 'scale(.5,.3)'; dl.style.opacity = 0; await wait(900); add();
+        await wait(5500); if (!alive(wrap)) return; hot = false; fl.classList.add('hide');
+      }),
+      btn('💡 Next point', 'gold', () => { if (n >= P.length) { markDone(); return toast('Let\'s try it in the lab ➜'); } add(); if (n >= P.length) markDone(); }),
+      btn('↻ Again', '', () => go(cur))
+    );
+  }
+});
+
+/* ---- I1. Virtual lab: evaporation ---- */
+const LAB2 = [['salt', 'Salt water', 'solid'], ['carbonated', 'Carbonated water', 'gas'], ['hcl', 'Dilute hydrochloric acid', 'gas'], ['bakingsoda', 'Baking soda solution', 'solid'], ['ammonia', 'Dilute ammonia solution', 'gas']];
+const SHORT2 = { salt: 'Salt water', carbonated: 'Carbonated water', hcl: 'Dilute hydrochloric acid', bakingsoda: 'Baking soda solution', ammonia: 'Dilute ammonia' };
+const lab2Done = {};
+screen({
+  phase: 'investigate', step: 'Virtual Lab: Evaporation', title: 'Activity: Effect of Evaporation', icon: '🥽', girl: 'glass-rod',
+  prompt: 'Safety first! Press Safety Check before you start.',
+  build(f) {
+    Object.keys(lab2Done).forEach(k => delete lab2Done[k]);
+    const wrap = h(`<div style="position:relative;height:550px"></div>`);
+    const SC = .86, OFF = -245, cxs = [410, 515, 620, 726, 831].map(x => OFF + x * SC);
+    wrap.innerHTML = `<div id="rk" style="position:absolute;left:0;top:0;width:1262px;height:420px;transform:scale(${SC});transform-origin:0 0">
+        <img class="rack" src="img/test-tube-rack-empty.webp" style="left:${295 + OFF / SC}px;top:86px;width:650px;z-index:1">
+        <div id="rack" style="position:absolute;left:0;top:0;width:1262px;height:340px;z-index:2"></div>
+        <img class="rack" src="img/test-tube-rack-front.webp" style="left:${295 + OFF / SC}px;top:86px;width:650px;z-index:3"></div>
+      <div id="lbls"></div>
+      ${absImg('l2-setup', 'left:575px;top:150px;width:430px')}
+      <div id="dl" style="position:absolute;left:679px;top:158px;width:232px;height:38px;border-radius:50%;background:rgba(150,215,240,.75);box-shadow:inset 0 -4px 8px rgba(255,255,255,.45);transform:scale(0);transition:transform 1s,opacity 1s"></div>
+      <div id="res" style="position:absolute;left:690px;top:160px;width:210px;height:34px"></div>
+      <div id="fl" class="hide" style="position:absolute;left:770px;top:352px;font-size:52px">🔥</div>
+      <img id="pip" src="img/l2-pipette.webp" style="position:absolute;width:120px;left:1000px;top:78px;transition:left .9s,top .9s;z-index:8;filter:drop-shadow(0 0 8px rgba(200,250,255,.7))">
+      <div class="glass" style="position:absolute;left:1030px;top:196px;width:228px;padding:12px 12px;border-radius:20px"><div class="lbl" style="font-size:19px;padding:4px 14px">My observations</div><div id="obs" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;font-size:16px"></div></div>`;
+    f.main.appendChild(wrap);
+    // rack in L1 coordinates: tubes sit in the same scaled space
+    const rack = $('#rack', wrap), lbls = $('#lbls', wrap), dl = $('#dl', wrap), fl = $('#fl', wrap), pip = $('#pip', wrap), resEl = $('#res', wrap), obs = $('#obs', wrap);
+    $('#rk', wrap).style.left = '0px';
+    let safe = false, loaded = null, phase = 'idle', cur2 = null;
+    const L1H = [177, 339, 500, 663, 825].map(x => 295 + x * .65);
+    LAB2.forEach(([k], i) => {
+      const cx = L1H[i];
+      const tb = h(`<div class="rtube" data-k="${k}" style="position:absolute;left:${cx - 31 + OFF / SC}px;top:0"><img src="img/test-tube-clear.webp" alt=""></div>`);
+      tb.onclick = () => pickTube(k, tb); rack.appendChild(tb);
+      lbls.appendChild(h(`<div class="rlabel" style="position:absolute;left:${cxs[i] - 48 - OFF + OFF}px;top:222px;width:96px;font-size:16px">${SHORT2[k]}</div>`));
+      obs.appendChild(h(`<div data-k="${k}" style="display:flex;align-items:center;gap:8px;opacity:.5"><div style="width:20px;text-align:center">⬜</div><div style="flex:1;line-height:1.1"><b>${SHORT2[k].replace('Dilute ', 'Dilute ').replace(' solution', '')}</b><br><span class="rs">—</span></div></div>`));
+    });
+    // labels were positioned in unscaled space: recompute from tube centres
+    $$('.rlabel', lbls).forEach((l, i) => l.style.left = (L1H[i] + OFF / SC) * SC - 48 + 'px');
+    const tipTo = (x, y) => { pip.style.left = (x - 116) + 'px'; pip.style.top = (y - 90) + 'px'; };
+    const tubeX = i => (L1H[i] + OFF / SC) * SC;
+    const dishX = 795;
+    function setP(t) { f.setPrompt(t); }
+    async function pickTube(k, el) {
+      if (!safe) return bad('Safety Check first! 🥽');
+      if (lab2Done[k]) return toast('You already tested this one ✔');
+      if (phase !== 'idle') return toast(phase === 'filled' ? 'The dish already has a solution — heat it 🔥' : 'Finish this test first');
+      sfx.click(); $$('.rtube', rack).forEach(x => x.classList.remove('sel')); el.classList.add('sel'); loaded = k;
+      const i = LAB2.findIndex(x => x[0] === k); tipTo(tubeX(i), 60); await wait(1000);
+      pip.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1)' }], { duration: 500 }); sfx.drop();
+      tipTo(tubeX(i), 28); await wait(300);
+      setP(`The pipette holds <b style="color:#ffc23a">${SHORT2[k]}</b> 💧 — now tap the <b>evaporating dish</b>.`);
+      $('#dl', wrap).dataset.ready = 1;
+    }
+    async function fillDish() {
+      if (!loaded) return toast(safe ? 'Pick a test tube first 🧪' : 'Safety Check first! 🥽');
+      if (phase !== 'idle') return;
+      const k = loaded; cur2 = k; phase = 'busy';
+      tipTo(dishX, 120); await wait(1000); sfx.drop(); dl.style.transform = 'scale(1)'; dl.style.opacity = 1;
+      pip.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)' }, { transform: 'scale(1)' }], { duration: 500 });
+      await wait(900); tipTo(1040, 140); await wait(900); tipTo(1116, 168); phase = 'filled';
+      $$('.rtube', rack).forEach(x => x.classList.remove('sel')); $(`.rtube[data-k="${k}"]`, rack).classList.add('used'); loaded = null;
+      setP('Step 2: heat the solution <b>gently</b> over low heat until the water begins to evaporate 🔥');
+      pulse(heatB);
+    }
+    $('#dl', wrap).onclick = fillDish; $('img[src*="l2-setup"]', wrap).onclick = fillDish;
+    const pulse = b => { $$('.btn.pulse', f.bar).forEach(x => x.classList.remove('pulse')); b.classList.add('pulse'); };
+    const steam = setInterval(() => {
+      if (!alive(wrap)) return clearInterval(steam); if (phase !== 'heating' && phase !== 'hot' && phase !== 'drying') return;
+      const s = h(`<div style="position:absolute;left:${720 + rnd(0, 150)}px;top:140px;font-size:30px;opacity:.85">💨</div>`); wrap.appendChild(s);
+      s.animate([{ transform: 'translateY(0)', opacity: .85 }, { transform: 'translateY(-90px)', opacity: 0 }], { duration: 1800 }).onfinish = () => s.remove();
+    }, 380);
+    async function heat() {
+      if (!safe) return bad('Safety Check first! 🥽');
+      if (phase !== 'filled') return toast(phase === 'idle' ? 'Put a solution in the dish first 💧' : 'Already heating…');
+      phase = 'heating'; fl.classList.remove('hide'); sfx.swoosh(); heatB.classList.remove('pulse');
+      setP('Heating gently… the water is changing into vapor 💨'); dl.style.transition = 'transform 6s linear'; dl.style.transform = 'scale(.5,.45)';
+      await wait(6200); if (!alive(wrap)) return; phase = 'hot'; setP('A little liquid is still left. <b style="color:#ffc23a">Turn off the flame</b> and let the remaining heat dry it ⏹'); pulse(offB);
+    }
+    async function turnOff() {
+      if (phase === 'heating') return toast('Keep heating until only a little liquid is left 🔥');
+      if (phase !== 'hot') return toast('Heat the solution first 🔥');
+      phase = 'drying'; fl.classList.add('hide'); offB.classList.remove('pulse'); sfx.swoosh();
+      dl.style.transition = 'transform 3s linear,opacity 3s'; dl.style.transform = 'scale(.1,.12)'; dl.style.opacity = 0; setP('The remaining heat is drying the dish… ⏳');
+      await wait(3300); if (!alive(wrap)) return;
+      const k = cur2, kind = LAB2.find(x => x[0] === k)[2];
+      if (kind === 'solid') {
+        const n = k === 'salt' ? 26 : 46, sz = k === 'salt' ? 7 : 4;
+        for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), r = Math.sqrt(Math.random()); const g = h(`<div style="position:absolute;width:${sz}px;height:${sz}px;border-radius:${k === 'salt' ? 1 : 50}px;background:${k === 'salt' ? '#fff' : '#f7f2e4'};box-shadow:0 0 3px #fff;opacity:0;transition:opacity 1.2s;left:${105 + Math.cos(a) * r * 92}px;top:${17 + Math.sin(a) * r * 11}px;transform:rotate(${rnd(0, 90)}deg)"></div>`); resEl.appendChild(g); setTimeout(() => g.style.opacity = 1, 30 + i * 12); }
+        sfx.good(); setP(`<b>A solid substance</b> is left in the dish after the water evaporated! 👀`);
+      } else { sfx.pop && sfx.pop(); setP('The dish is <b>empty</b> — <b>nothing</b> is left! 😮 Where did it go? 🤔'); }
+      lab2Done[k] = kind; phase = 'done';
+      const row = $(`[data-k="${k}"]`, obs), thumb = kind === 'solid' ? (k === 'salt' ? 'l2-dish-salt' : 'l2-dish-soda') : 'l2-dish-empty';
+      row.style.opacity = 1; row.firstElementChild.innerHTML = `<img src="img/${thumb}.webp" style="width:34px;margin-left:-8px">`;
+      $('.rs', row).innerHTML = kind === 'solid' ? '<span style="color:#9fd8ff">A solid substance</span>' : '<span style="color:#ffd76a">Nothing</span>';
+      if (Object.keys(lab2Done).length === 5) { setTimeout(() => { good('Experiment complete! 🎉'); setP('Great work! Look at the results — why was the dish empty for some solutions? Let\'s find out ➜'); markDone(); }, 1800); }
+      else pulse(cleanB);
+    }
+    function clean() {
+      if (phase !== 'done') return toast('Nothing to clean yet ✨');
+      resEl.innerHTML = ''; dl.style.transition = 'none'; dl.style.transform = 'scale(0)'; dl.style.opacity = 1; phase = 'idle'; cleanB.classList.remove('pulse');
+      tipTo(1116, 168); setP('Tap the next test tube.');
+    }
+    const heatB = btn('🔥 Heat', 'gold', heat), offB = btn('⏹ Flame off', '', turnOff), cleanB = btn('🧽 Clean', '', clean);
+    f.bar.append(
+      btn('🛡 Safety Check', 'green', (e, b) => {
+        const m = h(`<div class="modalbg"><div class="modal glass" style="width:780px;text-align:center">
+          <div class="big" style="margin-bottom:6px">⚠️ Caution!</div><img src="img/l2-goggles.webp" style="width:150px;margin:0 auto 6px;display:block"><div style="font-size:23px;margin-bottom:14px">Tap each rule to show you will follow it:</div>
+          <div style="display:flex;flex-direction:column;gap:12px;align-items:center"></div></div></div>`);
+        const box = m.querySelector('.modal > div:last-child'); let n = 0;
+        const R = ['🥽 Wear safety goggles', '🪟 Ventilate the room well', '👃 Don\'t put your face close to the dish to smell it — use your hand to push the smell gently towards you', '🔥 Don\'t touch hot things until they cool down completely'];
+        R.forEach(t => box.appendChild(btn(t, '', (ev, bb) => { if (bb.classList.contains('done')) return; bb.classList.add('done'); if (++n === R.length) setTimeout(() => { m.remove(); safe = true; b.classList.add('done'); setP('Step 1: tap a test tube — the pipette will take some solution.'); good('Safety check complete ✅'); }, 500); })));
+        box.querySelectorAll('.btn').forEach(x => { x.style.fontSize = '21px'; x.style.textAlign = 'left'; x.style.width = '700px'; });
+        $('#overlay').appendChild(m);
+      }),
+      heatB, offB, cleanB, btn('↻', '', () => go(cur))
+    );
+    wrap.appendChild(h(`<div class="note" style="position:absolute;left:575px;top:490px;width:430px;font-size:17px">Tap a test tube, then tap the dish.</div>`));
+  }
+});
+
+/* ---- I2. Simulation: what happened inside the dish ---- */
+function legendIcon(t, size = 40) {
+  const c = document.createElement('canvas'); c.width = c.height = size * 2; c.style.width = c.style.height = size + 'px';
+  const x = c.getContext('2d'); x.scale(2 * size / 40, 2 * size / 40); drawP(x, { t, x: 20, y: 20, a: .5, flash: 0 }); return c;
+}
+const SIM2 = {
+  salt: { n: 'Salt water', t: 'salt', name: 'salt', kind: 'solid', c: 6 },
+  carbonated: { n: 'Carbonated water', t: 'co2', name: 'carbon dioxide', kind: 'gas', c: 5 },
+  hcl: { n: 'Dilute hydrochloric acid', t: 'hcl', name: 'hydrogen chloride', kind: 'gas', c: 5 },
+  bakingsoda: { n: 'Baking soda solution', t: 'soda', name: 'baking soda', kind: 'solid', c: 6 },
+  ammonia: { n: 'Dilute ammonia solution', t: 'nh3', name: 'ammonia', kind: 'gas', c: 5 }
+};
+screen({
+  phase: 'investigate', step: 'What Happened Inside?', title: 'What Happened Inside the Dish?', icon: '🔬',
+  prompt: 'Choose a solution, press Heat, and watch the particles in the dish.',
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = `<div id="pk" style="position:absolute;left:10px;top:20px;display:flex;flex-direction:column;gap:12px"></div>
+      <div id="stageSim" style="position:absolute;left:330px;top:20px"></div>
+      <div class="glass" style="position:absolute;left:960px;top:20px;width:290px;padding:14px 16px;border-radius:22px"><div class="lbl" style="font-size:20px;padding:4px 16px">Particles</div><div id="lg" style="margin-top:8px;display:flex;flex-direction:column;gap:4px;font-size:20px"></div></div>
+      <div id="cap" class="glass" style="position:absolute;left:330px;top:410px;width:600px;padding:12px 18px;font-size:23px;text-align:center;border-radius:18px;min-height:76px">Pick a solution on the left 👈</div>`;
+    f.main.appendChild(wrap);
+    const seen2 = new Set(); let sim = null, key = null, heating = false, W0 = 22, timer = 0;
+    const legend = t => { const lg = $('#lg', wrap); lg.innerHTML = ''; [['water', 'Water'], [SIM2[t].t, SIM2[t].name[0].toUpperCase() + SIM2[t].name.slice(1)]].forEach(([tt, n]) => { const r = h(`<div style="display:flex;align-items:center;gap:10px"></div>`); r.append(legendIcon(tt, 44), h(`<span>${n}</span>`)); lg.appendChild(r); }); };
+    Object.entries(SIM2).forEach(([k, s]) => {
+      const e = h(`<div class="glass" data-k="${k}" style="width:300px;padding:10px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;border-radius:18px"><img src="img/b-${k}.webp" style="height:62px"><b style="font-size:22px;line-height:1.1">${s.n}</b><span class="mk" style="margin-left:auto;font-size:24px"></span></div>`);
+      e.onclick = () => pick(k); $('#pk', wrap).appendChild(e);
+    });
+    function pick(k) {
+      if (heating) return toast('Wait until the heating finishes ⏳');
+      sfx.click(); key = k; $$('#pk .glass', wrap).forEach(x => x.style.borderColor = ''); $(`#pk [data-k="${k}"]`, wrap).style.borderColor = '#ffc23a';
+      if (sim) sim.kill(); clearInterval(timer);
+      const s = SIM2[k]; sim = new Sim(560, 330, { mode: 'liquid', gap: 6 }); sim.add('water', W0).add(s.t, s.c); sim.top = 70; sim.c.style.position = 'relative'; sim.c.style.zIndex = 1;
+      const j = jar(560, 330, '🔍 Zoomed-in view of the dish', sim); const gb = $('.glassbox', j);
+      gb.insertBefore(h(`<div id="lvl" style="position:absolute;left:0;right:0;bottom:0;height:260px;background:rgba(150,215,240,.28);border-top:3px solid rgba(220,255,255,.7)"></div>`), gb.firstChild);
+      $('#stageSim', wrap).innerHTML = ''; $('#stageSim', wrap).appendChild(j); legend(k);
+      $('#cap', wrap).innerHTML = `<b>${s.n}</b>: water particles and dissolved ${s.name} particles are mixed together.`;
+      f.setPrompt('Press <b>Heat</b> and watch what happens to each kind of particle.');
+    }
+    async function heat() {
+      if (!sim) return toast('Choose a solution first 👈'); if (heating) return;
+      const k = key, s = SIM2[k]; heating = true; sim.boost = 1e9; sfx.swoosh(); const sm = sim;
+      $('#cap', wrap).innerHTML = '🔥 Heating… the <b>water particles</b> leave as <b>vapor</b> 💨';
+      evapWhere(sm, p => p.t === 'water', 380);
+      const solute = sm.ps.filter(p => p.t === s.t);
+      if (s.kind === 'solid') solute.forEach((p, i) => { p.target = { x: 100 + i * 70, y: 300 - (i % 2) * 16 }; });
+      else solute.forEach((p, i) => setTimeout(() => { p.up = true; p.vx = rnd(-1, 1); }, 1200 + i * 1300));
+      timer = setInterval(() => {
+        if (!alive(wrap) || sm !== sim) return clearInterval(timer);
+        const fr = sm.ps.filter(p => p.t === 'water' && !p.up).length / W0, H = Math.max(0, 260 * fr);
+        $('#lvl', wrap).style.height = H + 'px'; sm.top = 330 - H - 10 > 300 ? 300 : 330 - H - 10 + 6;
+      }, 120);
+      await wait(W0 * 380 + 3800); clearInterval(timer); if (!alive(wrap) || sm !== sim) { heating = false; return; }
+      sm.boost = 0; $('#lvl', wrap).style.height = '0px'; heating = false; sfx.good();
+      $('#cap', wrap).innerHTML = s.kind === 'solid'
+        ? `All the water evaporated, but the dissolved <b>${s.name}</b> (a <b style="color:#9fd8ff">solid</b>) <b>stayed</b> at the bottom of the dish.`
+        : `All the water evaporated, and the dissolved <b>${s.name}</b> (a <b style="color:#ffd76a">gas</b>) <b>escaped into the air</b> with the water vapor. The dish is <b>empty</b>!`;
+      $(`#pk [data-k="${k}"] .mk`, wrap).textContent = '✅'; seen2.add(k);
+      if (seen2.size === 5) { good('You saw all 5! 🎉'); f.setPrompt('A <b style="color:#9fd8ff">solid</b> stays in the dish · A <b style="color:#ffd76a">gas</b> leaves with the vapor. Now record your results ➜'); markDone(); }
+    }
+    f.bar.append(btn('🔥 Heat', 'gold', heat), btn('↻ Reset', '', () => { if (!heating) { if (key) pick(key); } }));
+  }
+});
+
+/* ---- I3. Observation & conclusion ---- */
+screen({
+  phase: 'investigate', step: 'Observation & Conclusion', title: 'Observation & Conclusion', icon: '📋',
+  prompt: 'Fill in the results table, then press Record Results.',
+  build(f) {
+    const wrap = h(`<div class="glass" style="margin:0 auto;width:1120px;padding:10px 20px 14px;border-radius:26px"></div>`);
+    const opt = a => `<select style="width:230px"><option value="">—</option>${a.map(x => `<option>${x}</option>`).join('')}</select>`;
+    wrap.innerHTML = `<div style="text-align:center;margin-bottom:6px"><span class="lbl" style="font-size:24px">RESULTS TABLE</span></div>
+      <table class="res"><tr><th>Solution</th><th>What is left after evaporation?</th><th>The dissolved substance is…</th></tr>
+      ${LAB2.map(([k, n, t]) => `<tr data-t="${t}"><td>${n}</td><td>${opt(['A solid substance', 'Nothing'])}</td><td>${opt(['Solid', 'Gas'])}</td></tr>`).join('')}</table>`;
+    f.main.appendChild(wrap);
+    f.bar.append(
+      btn('📝 Record Results', 'green', () => {
+        let ok = true, empty = false;
+        $$('tr[data-t]', wrap).forEach(tr => { const a = tr.dataset.t === 'solid' ? ['A solid substance', 'Solid'] : ['Nothing', 'Gas']; $$('select', tr).forEach((s, i) => { if (!s.value) empty = true; const g = s.value === a[i]; s.className = s.value ? (g ? 'good' : 'bad') : ''; if (!g) ok = false; }); });
+        if (empty) return toast('Fill in every box first ✏️');
+        ok ? (good('All correct! Brilliant scientist 🎉'), confetti(), markDone()) : bad('Check the red boxes again 🔍');
+      }),
+      btn('👁 Show Observation & Conclusion', 'gold', () => {
+        const cell = ([k, n, t]) => `<td style="vertical-align:top;font-weight:600;font-size:17px"><img src="img/b-${k}.webp" style="height:70px;display:block;margin:0 auto 4px">${n}<br><img src="img/${t === 'solid' ? (k === 'salt' ? 'l2-dish-salt' : 'l2-dish-soda') : 'l2-dish-empty'}.webp" style="width:110px;display:block;margin:6px auto 2px"><b style="color:${t === 'solid' ? '#9fd8ff' : '#ffd76a'}">${t === 'solid' ? 'A solid substance.' : 'Nothing.'}</b></td>`;
+        const m = h(`<div class="modalbg"><div class="modal glass" style="width:1160px"><button class="ibtn x">✕</button>
+          <div style="text-align:center;margin-bottom:10px"><span class="lbl">Observation & Conclusion</span></div>
+          <table class="res"><tr>${LAB2.map(cell).join('')}</tr></table>
+          <div style="font-size:26px;line-height:1.4;margin-top:14px">
+          • When the dissolved substance in the solution is <b style="color:#9fd8ff">solid</b>, a solid substance will remain in the dish after completely evaporation of water.<br>
+          • When the dissolved substance in the solution is <b style="color:#ffd76a">gas</b>, nothing will remain in the dish after completely evaporation of water.</div></div></div>`);
+        m.querySelector('.x').onclick = () => m.remove(); $('#overlay').appendChild(m); markDone();
+      })
+    );
+  }
+});
+
+/* ---- I4. Take care ---- */
+screen({
+  phase: 'investigate', step: 'Take Care', title: 'Take Care!', icon: '⚠️',
+  prompt: 'Some solutions are made by dissolving a <b>gas</b> in water. Tap each card.',
+  build(f) {
+    const row = h(`<div class="row" style="margin-top:30px;gap:30px;align-items:stretch"></div>`);
+    const C = [['carbonated', 'co2', 'Carbonated water', 'Carbonated water (sparkling water or soda water) is formed by dissolving <b>carbon dioxide gas</b> in water.'],
+      ['hcl', 'hcl', 'Hydrochloric acid', 'Hydrochloric acid is formed by dissolving <b>hydrogen chloride gas</b> in water.'],
+      ['ammonia', 'nh3', 'Ammonia solution', 'Ammonia solution has a <b>pungent smell</b>, and it is formed by dissolving <b>ammonia gas</b> in water.']];
+    let n = 0;
+    C.forEach(([k, t, name, txt]) => {
+      const c = h(`<div class="glass" style="width:370px;min-height:410px;padding:18px;border-radius:26px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;border:3px solid #ffc23a"><div class="lbl" style="font-size:23px">${name}</div><img src="img/b-${k}.webp" style="height:170px"><div class="ic"></div><div class="tx" style="font-size:25px;line-height:1.35;text-align:center;visibility:hidden">${txt}</div></div>`);
+      $('.ic', c).appendChild(legendIcon(t, 90));
+      c.onclick = () => { if (c.dataset.o) return; c.dataset.o = 1; $('.tx', c).style.visibility = 'visible'; $('.tx', c).classList.add('fade'); sfx.click(); if (++n === 3) markDone(); };
+      row.appendChild(c);
+    });
+    f.main.appendChild(row);
+  }
+});
+
+/* ---- Apply (Lesson 2) ---- */
+const vimg = (n, w = 280) => `<img src="img/${n}.webp" style="width:${w}px;max-height:330px;object-fit:contain">`;
+const vbot = (k, s = 1.7) => `<div style="transform:scale(${s});transform-origin:center bottom">${bottle(k)}</div>`;
+const vem = e => `<div style="font-size:120px;line-height:1.1;text-align:center">${e}</div>`;
+const Q2 = [
+  { t: 'Choose the correct answer', q: 'Which of the following solutions evaporates completely when heated in an evaporating dish?', mc: ['a) Salt water.', 'b) Baking soda solution.', 'c) Dilute hydrochloric acid.', 'd) Sugar solution.'], ans: 2, vis: () => vimg('l2-setup', 340) },
+  { t: 'Choose the correct answer', q: 'When heating baking soda solution until completely evaporation of water, ______', mc: ['a) a solid substance will remain in the dish.', 'b) a liquid substance will remain in the dish.', 'c) a gas substance will remain in the dish.', 'd) nothing will remain in the dish.'], ans: 0, vis: () => vbot('bakingsoda') },
+  { t: 'Complete the sentence', q: 'When separating the components of dilute ammonia solution by evaporating the solution, {0} will remain in the dish at the end of evaporation.', opts: ['nothing', 'a solid substance', 'a liquid'], ans: ['nothing'], vis: () => vbot('ammonia') },
+  { t: 'Complete the sentence', q: 'Sparkling water is formed when {0} dissolves in water.', opts: ['carbon dioxide gas', 'ammonia gas', 'hydrogen chloride gas'], ans: ['carbon dioxide gas'], vis: () => vbot('carbonated') },
+  { t: 'Cross out the odd word', q: 'Carbonated water – Sugar water – Hydrochloric acid – Ammonia solution', mc: ['Carbonated water', 'Sugar water', 'Hydrochloric acid', 'Ammonia solution'], ans: 1, fix: 'Sugar water is the odd one: a <b>solid</b> is dissolved in it, while a <b>gas</b> is dissolved in the others.', vis: () => `<div style="display:flex;gap:6px;transform:scale(.8)">${['carbonated', 'sugar', 'hcl', 'ammonia'].map(k => bottle(k)).join('')}</div>` },
+  { t: 'Cross out the odd word', q: 'Ammonia solution – Baking soda solution – Salt water – Sugar water', mc: ['Ammonia solution', 'Baking soda solution', 'Salt water', 'Sugar water'], ans: 0, fix: 'Ammonia solution is the odd one: a <b>gas</b> is dissolved in it, while a <b>solid</b> is dissolved in the others.', vis: () => `<div style="display:flex;gap:6px;transform:scale(.8)">${['ammonia', 'bakingsoda', 'salt', 'sugar'].map(k => bottle(k)).join('')}</div>` },
+  { t: 'Give a reason', q: 'Nothing will remain in the evaporating dish after heating carbonated water until completely evaporation of water.', open: 'Because the dissolved substance in carbonated water is <b>carbon dioxide gas</b>, which <b>escapes into the air</b> with the water vapor.', vis: () => vimg('l2-dish-empty', 320) },
+  { t: 'What happens when…?', q: 'Evaporating salt water.', open: 'The water changes into <b>vapor</b> and rises into the air, and <b>a solid substance (salt)</b> remains in the dish.', vis: () => vimg('l2-dish-salt', 320) }
+];
+
+screen(APPLY);
+
+/* ---- Enrichment ---- */
+const ENR_PROMPT = '⭐ <b>Enrichment</b> — for curious scientists! You do <b>not</b> have to learn this.';
+screen({
+  phase: 'enrich', step: 'Enrichment: Evaporation in Nature', title: '⭐ Enrichment: Evaporation in Nature', icon: '🌍', prompt: ENR_PROMPT,
+  build(f) {
+    const wrap = h(`<div style="position:relative;height:540px"></div>`);
+    wrap.innerHTML = `<div id="tabs" style="position:absolute;left:0;right:0;top:0;display:flex;justify-content:center;gap:16px"></div><div id="pane" style="position:absolute;left:0;right:0;top:70px;height:470px"></div>`;
+    f.main.appendChild(wrap);
+    const pane = $('#pane', wrap);
+    const tabs = {
+      lakes: ['🏜️ Salt lakes & Natron', () => {
+        pane.innerHTML = `<div style="display:flex;gap:30px;justify-content:center;align-items:center">
+          <div style="width:480px;position:relative">${vimg('l2-saltlake', 480)}</div>
+          <div class="glass" style="width:620px;padding:22px 30px;font-size:28px;line-height:1.4;border-radius:26px">In the hot desert, the sun <b>evaporates</b> the water of salt lakes.<br>The water leaves as vapor 💨, but the <b>dissolved salts stay behind</b>.<br><div style="display:flex;align-items:center;gap:16px;margin-top:12px">${vimg('l2-natron', 150)}<span>One of them is <b>natron</b> — used by the ancient Egyptians. 🏺</span></div></div></div>`;
+      }],
+      fizz: ['🥤 Why does a fizzy drink go flat?', () => {
+        pane.innerHTML = `<div style="display:flex;gap:30px;justify-content:center;align-items:center"><div style="position:relative">${vimg('l2-fizz', 210)}</div><div id="fz"></div>
+          <div class="glass" id="ft" style="width:480px;padding:22px 26px;font-size:27px;line-height:1.4;border-radius:26px">A fizzy drink has <b>carbon dioxide gas</b> dissolved in it.<br>Leave it open… and the gas particles slowly <b>escape into the air</b>. 🫧</div></div>`;
+        const sim = new Sim(300, 300, { mode: 'liquid', gap: 6 }); sim.add('water', 14).add('co2', 6); const [L, T] = [lens(300, sim), null]; $('#fz', pane).appendChild(L);
+        $('#ft', pane).appendChild(btn('🫧 Leave it open', 'gold', (e, b) => { if (b.dataset.d) return; b.dataset.d = 1; evapWhere(sim, p => p.t === 'co2', 900); setTimeout(() => { if (alive(pane)) { $('#ft', pane).insertAdjacentHTML('beforeend', '<div style="margin-top:12px;color:#ffd76a">All the gas left — the drink is flat! 😮</div>'); } }, 6500); }));
+        $('#ft .btn', pane).style.cssText += ';margin-top:14px;display:flex;width:fit-content';
+      }]
+    };
+    const show = k => { $$('#tabs .btn', wrap).forEach(b => b.classList.toggle('done', b.dataset.k === k)); tabs[k][1](); };
+    Object.entries(tabs).forEach(([k, [n]]) => { const b = btn(n, '', () => show(k)); b.dataset.k = k; $('#tabs', wrap).appendChild(b); });
+    show('lakes');
+  }
+});
+screen({
+  phase: 'enrich', step: 'Enrichment: Let\'s Expand', title: '⭐ Enrichment: Let\'s Expand', icon: '📚', prompt: ENR_PROMPT + ' Tap a poster to read it.',
+  build(f) {
+    const row = h(`<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:860px;margin:44px auto 0"></div>`);
+    for (let i = 1; i <= 6; i++) {
+      const c = h(`<div style="cursor:pointer;text-align:center"><img src="img/l2-en${i}.webp" style="width:100%;height:225px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(62,232,240,.5))"></div>`);
+      c.onclick = () => { const m = h(`<div class="modalbg"><div class="modal glass" style="width:760px;text-align:center"><button class="ibtn x">✕</button><img src="img/l2-en${i}.webp" style="height:640px;max-width:100%;object-fit:contain"></div></div>`); m.querySelector('.x').onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); }; $('#overlay').appendChild(m); sfx.click(); };
+      row.appendChild(c);
+    }
+    f.main.appendChild(row);
+  }
+});
+const S2 = S;
+
+/* ---- General Exercise: Chapter 9 ---- */
+const shuf = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const V3 = v => () => (SOL[v] ? vbot(v) : v.startsWith('l2-') ? vimg(v, 320) : vem(v));
+const MCQ = [
+  ['The mixture resulting from dissolving sugar in water is called ______', ['solid', 'solution', 'gas', 'powder'], 1, 'sugar'],
+  ['Among the examples of neutral solutions is ______', ['distilled water', 'ammonia solution', 'vinegar', 'limewater'], 0, 'distilled'],
+  ['The acidic solution changes the color of blue litmus paper into ______ color.', ['green', 'red', 'yellow', 'white'], 1, '🟥'],
+  ['The alkaline solution changes the color of red litmus paper into ______ color.', ['green', 'blue', 'yellow', 'white'], 1, '🟦'],
+  ['When distilled water is dropped on red litmus paper, its color ______', ['turns to white', 'does not change', 'turns to blue', 'turns to green'], 1, 'distilled'],
+  ['When hydrochloric acid is dropped on blue litmus paper, its color ______', ['turns to red', 'does not change', 'turns to white', 'turns to green'], 0, 'hcl'],
+  ['When a neutral solution is dropped on blue litmus paper, its color ______', ['turns to red', 'turns to green', 'does not change', 'turns to yellow'], 2, 'salt'],
+  ['When limewater is dropped on red litmus paper, its color ______', ['turns to blue', 'does not change', 'turns to green', 'turns to yellow'], 0, 'limewater'],
+  ['When carbonated water is dropped on red litmus paper, its color ______', ['turns to blue', 'turns to green', 'does not change', 'turns to yellow'], 2, 'carbonated'],
+  ['When ammonia solution is dropped on blue litmus paper, its color ______', ['turns to red', 'turns to green', 'turns to yellow', 'does not change'], 3, 'ammonia'],
+  ['We get ______ when mixing ammonia gas with water.', ['baking soda solution', 'ammonia solution', 'hydrochloric acid', 'salt water'], 1, 'ammonia'],
+  ['We get ______ when dissolving carbon dioxide gas in water.', ['carbonated water', 'ammonia solution', 'ammonia gas', 'hydrogen chloride gas'], 0, 'carbonated']
+].map(([q, o, a, v]) => ({ t: 'Choose the correct answer', q, mc: o.map((x, i) => 'abcd'[i] + ') ' + x), ans: a, vis: V3(v) }));
+const MULTI = [
+  { t: 'Choose all the correct answers', q: 'Among the examples of acidic solutions are ______', multi: ['Lemon juice', 'Carbonated water', 'Distilled water', 'Vinegar'], ans: [0, 1, 3], vis: V3('🍋') },
+  { t: 'Choose all the correct answers', q: 'Among the examples of alkaline solutions are ______', multi: ['Soapy water', 'Salt water', 'Baking soda solution', 'Limewater'], ans: [0, 2, 3], vis: V3('🧼') },
+  { t: 'Choose all the correct answers', q: 'Which of the following solutions evaporates completely without remaining anything in the dish after heating it?', multi: ['Salt water', 'Ammonia solution', 'Sugar water', 'Hydrochloric acid'], ans: [1, 3], vis: V3('l2-dish-empty') }
+];
+const TF = [
+  ['The mixture resulting from dissolving sugar in water is called solution.', 1, 'sugar'],
+  ['Acidic solutions change the color of litmus paper from blue to red.', 1, '🟥'],
+  ['Lemon juice is considered an acidic solution.', 1, 'lemon'],
+  ['Vinegar is considered an alkaline solution.', 0, 'vinegar', 'Vinegar is considered an <b>acidic</b> solution.'],
+  ['Hydrochloric acid does not change the color of both litmus paper.', 0, 'hcl', 'Hydrochloric acid <b>turns blue litmus paper red</b>.'],
+  ['Distilled water is considered an alkaline solution.', 0, 'distilled', 'Distilled water is a <b>neutral</b> solution.'],
+  ['Alkaline solutions change the red color of litmus paper into blue.', 1, '🟦'],
+  ['Water with added soap is considered a neutral solution.', 0, 'soapy', 'Soapy water is an <b>alkaline</b> solution.'],
+  ['When mixing ammonia gas with water, we get an ammonia solution.', 1, 'ammonia'],
+  ['When dissolving carbon dioxide gas in water, we get sugar water.', 0, 'carbonated', 'We get <b>carbonated water</b>.'],
+  ['When dissolving hydrogen chloride gas in water, hydrochloric acid is formed.', 1, 'hcl'],
+  ['When baking soda solution is evaporated, the dissolved substance remains at the bottom of the evaporating dish.', 1, 'l2-dish-soda'],
+  ['When salt water is evaporated, the dissolved substance escapes as a gas.', 0, 'l2-dish-salt', 'The salt is a <b>solid</b> and <b>remains</b> at the bottom of the dish.'],
+  ['Substances dissolved in the solution can be detected by evaporating it.', 1, '🔥'],
+  ['A solid substance remains at the bottom of the dish when sugar water is heated until evaporation.', 1, 'l2-dish-soda'],
+  ['Nothing remains at the bottom of the container when carbonated water is completely evaporated.', 1, 'l2-dish-empty']
+].map(([q, a, v, fix]) => ({ t: 'Put (✓) or (✗)', q, mc: ['✓', '✗'], ans: a ? 0 : 1, fix: a ? null : fix, vis: V3(v) }));
+const fx = q => q.fix ? q : (delete q.fix, q);
+const UND = [
+  ['Solutions that change the color of litmus paper from blue to red are <u class="und">alkaline</u> solutions.', ['acidic', 'neutral'], '🟥'],
+  ['Solutions that change the color of litmus paper from red to blue are <u class="und">neutral</u> solutions.', ['alkaline', 'acidic'], '🟦'],
+  ['Solutions that cannot change the color of both litmus paper are <u class="und">acidic</u> solutions.', ['neutral', 'alkaline'], 'salt'],
+  ['Limewater is considered <u class="und">acidic</u> solution.', ['alkaline', 'neutral'], 'limewater'],
+  ['Lemon juice is considered <u class="und">neutral</u> solution.', ['acidic', 'alkaline'], 'lemon'],
+  ['<u class="und">Freezing</u> is the change of water from a liquid to a gas by heating.', ['evaporation', 'melting'], '🔥'],
+  ['Evaporation is the change of water from a <u class="und">solid</u> to a gas by heating.', ['liquid', 'gas'], '💨'],
+  ['When mixing carbon dioxide gas with water, we can get <u class="und">ammonia solution</u>.', ['carbonated water', 'hydrochloric acid'], 'carbonated'],
+  ['When mixing ammonia gas with water, we can get <u class="und">hydrochloric acid</u>.', ['ammonia solution', 'salt water'], 'ammonia']
+].map(([q, o, v]) => { const sh = shuf(o); return { t: 'Correct the underlined word', q, mc: sh, ans: sh.indexOf(o[0]), vis: V3(v) }; });
+const TERM = [
+  ['A type of mixtures that is formed by dissolving a substance completely in another substance.', 'solution', ['mixture of solids', 'evaporation'], 'sugar'],
+  ['A paper strip used to determine the type of solution if it is acidic, neutral or alkaline.', 'litmus paper', ['glass rod', 'pipette'], '🟥'],
+  ['Solutions that change the color of blue litmus paper to red.', 'acidic solutions', ['alkaline solutions', 'neutral solutions'], 'lemon'],
+  ['Solutions that cannot change the color of both litmus paper.', 'neutral solutions', ['acidic solutions', 'alkaline solutions'], 'distilled'],
+  ['Solutions that change the color of red litmus paper to blue.', 'alkaline solutions', ['acidic solutions', 'neutral solutions'], 'limewater'],
+  ['The process of changing water into water vapor by heating.', 'evaporation', ['dissolving', 'freezing'], '💨'],
+  ['A process used to separate the dissolved substance from the solution by heating.', 'evaporating the solution', ['dissolving the solution', 'testing with litmus'], 'l2-setup'],
+  ['A solution formed by mixing ammonia gas with water.', 'ammonia solution', ['carbonated water', 'hydrochloric acid'], 'ammonia'],
+  ['A solution formed by dissolving carbon dioxide gas in water.', 'carbonated water', ['ammonia solution', 'salt water'], 'carbonated']
+].map(([q, c, d, v]) => { const sh = shuf([c, ...d]); return { t: 'Write the scientific term', q, mc: sh, ans: sh.indexOf(c), vis: V3(v) }; });
+const COMP = [
+  { q: 'Acidic solutions change the color of litmus paper from {0} to {1}.', opts: ['blue', 'red', 'green'], ans: ['blue', 'red'], v: '🟥' },
+  { q: 'Examples of acidic solutions are ______ and ______, while examples of alkaline solutions are ______ and ______.', open: 'Acidic: <b>lemon juice</b>, <b>vinegar</b> (or carbonated water). Alkaline: <b>soapy water</b>, <b>limewater</b> (or baking soda solution).', v: 'lemon' },
+  { q: 'Limewater is considered an {0} solution, while distilled water is a {1} solution.', opts: ['acidic', 'neutral', 'alkaline'], ans: ['alkaline', 'neutral'], v: 'limewater' },
+  { q: 'Ammonia solution changes the color of litmus paper from {0} to {1}.', opts: ['red', 'blue', 'white'], ans: ['red', 'blue'], v: 'ammonia' },
+  { q: 'Examples of solutions that do not change the color of both litmus paper are ______ and ______.', open: '<b>Distilled water</b> and <b>salt water</b> (or sugar water).', v: 'salt' },
+  { q: 'When mixing {0} with water, we get ammonia solution.', opts: ['ammonia gas', 'carbon dioxide gas', 'hydrogen chloride gas'], ans: ['ammonia gas'], v: 'ammonia' },
+  { q: 'When dissolving {0} in water, we get carbonated water.', opts: ['carbon dioxide gas', 'ammonia gas', 'sugar'], ans: ['carbon dioxide gas'], v: 'carbonated' },
+  { q: 'Substances that are dissolved in some solutions can be separated by {0} process.', opts: ['evaporation', 'freezing', 'melting'], ans: ['evaporation'], v: 'l2-setup' },
+  { q: 'When heating salt water until completely evaporation of water, {0} will remain at the bottom of the dish.', opts: ['salt (a solid)', 'nothing', 'water'], ans: ['salt (a solid)'], v: 'l2-dish-salt' }
+].map(o => ({ t: 'Complete the sentence', ...o, vis: V3(o.v) }));
+const RSN = [
+  ['Ammonia solution changes the color of red litmus paper to blue.', 'Because ammonia solution is an <b>alkaline</b> solution.', 'ammonia'],
+  ['The effect of carbonated water on the two litmus papers is different from the effect of limewater.', 'Because carbonated water is an <b>acidic</b> solution, while limewater is an <b>alkaline</b> solution.', 'carbonated'],
+  ['Red litmus paper is used to detect alkaline solutions.', 'Because alkaline solutions turn red litmus paper <b>blue</b>.', '🟦'],
+  ['Blue litmus paper is used to detect acidic solutions.', 'Because acidic solutions turn blue litmus paper <b>red</b>.', '🟥'],
+  ['Vinegar changes the color of blue litmus paper into red.', 'Because vinegar is an <b>acidic</b> solution.', 'vinegar'],
+  ['Distilled water does not change the color of either the red or blue litmus paper.', 'Because distilled water is a <b>neutral</b> solution.', 'distilled'],
+  ['When heating carbonated water, the bottom of the dish becomes completely empty after evaporation.', 'Because the dissolved <b>carbon dioxide gas</b> escapes into the air with the water vapor.', 'l2-dish-empty'],
+  ['The evaporation process is used to separate the dissolved substance in a solution.', 'Because the water changes into vapor and rises into the air, so a <b>solid</b> dissolved substance <b>remains</b> in the dish.', 'l2-setup'],
+  ['Some solutions may contain dissolved substances, although nothing remains in the evaporating dish when it completely evaporates.', 'Because the dissolved substance is a <b>gas</b> that escapes into the air with the water vapor.', 'l2-dish-empty']
+].map(([q, open, v]) => ({ t: 'Give a reason', q, open, vis: V3(v) }));
+const HAP = [
+  ['Red and blue litmus paper are added to a liquid soap diluted with water.', 'The red litmus paper turns <b style="color:#7f9cff">blue</b>; the blue litmus paper does not change — soapy water is <b>alkaline</b>.', 'soapy'],
+  ['A drop of carbonated water is added to red litmus paper.', 'The red litmus paper <b>does not change</b> — carbonated water is <b>acidic</b>.', 'carbonated'],
+  ['The red and blue litmus paper touch some drops of lemon juice.', 'The blue litmus paper turns <b style="color:#ff6b78">red</b>; the red litmus paper does not change.', 'lemon'],
+  ['Drops of hydrochloric acid are added to blue litmus paper.', 'The blue litmus paper turns <b style="color:#ff6b78">red</b>.', 'hcl'],
+  ['Drops of baking soda solution are added to blue litmus paper.', 'The blue litmus paper <b>does not change</b> — baking soda solution is <b>alkaline</b>.', 'bakingsoda'],
+  ['Heating salt water until water completely evaporated.', 'The water changes into vapor and a <b>solid</b> (salt) <b>remains</b> in the dish.', 'l2-dish-salt'],
+  ['Heating baking soda solution.', 'The water evaporates and a <b>solid substance</b> (baking soda) remains in the dish.', 'l2-dish-soda'],
+  ['Heating dilute hydrochloric acid solution.', '<b>Nothing</b> remains in the dish — the dissolved hydrogen chloride gas escapes with the water vapor.', 'l2-dish-empty'],
+  ['Heating an amount of sugar water.', 'The water evaporates and a <b>solid</b> (sugar) remains in the dish.', 'sugar'],
+  ['Heating an amount of ammonia solution.', '<b>Nothing</b> remains in the dish — the dissolved ammonia gas escapes with the water vapor.', 'l2-dish-empty'],
+  ['Mixing ammonia gas with water.', 'We get <b>ammonia solution</b>.', 'ammonia']
+].map(([q, open, v]) => ({ t: 'What happens when…?', q, open, vis: V3(v) }));
+const Q3 = [...MCQ, ...MULTI, ...TF.map(fx), ...UND, ...TERM, ...COMP, ...RSN, ...HAP];
+
+/* ---- assemble lessons ---- */
+const PHASES3 = [{ id: 'apply', name: 'Exercise', icon: '✔️' }];
+const S3 = [Object.assign({}, APPLY, { step: 'General Exercise', title: 'General Exercise · Chapter 9' })];
+S = S1; PHASES = PHASES1; Q = Q1;
+
 
 /* =====================================================================
    NAVIGATION
    ===================================================================== */
-let cur = 0; const seen = new Set(store.get('seen', []));
+const LNS = {
+  1: { id: 1, key: '', tag: 'L1', name: 'Lesson 1: Grouping Solutions', pill: 'Lesson 1: Grouping Solutions', emoji: '🧪' },
+  2: { id: 2, key: '2', tag: 'L2', name: 'Lesson 2: What Is Dissolved in Solutions?', pill: 'Lesson 2: What Is Dissolved in Solutions?', emoji: '🔥' },
+  3: { id: 3, key: '3', tag: 'Ch9', name: 'General Exercise on Chapter 9', pill: 'General Exercise · Chapter 9', emoji: '🏆' }
+};
+LNS[1].S = S1; LNS[1].PHASES = PHASES1; LNS[1].Q = Q1;
+LNS[2].S = S2; LNS[2].PHASES = PHASES2; LNS[2].Q = Q2; LNS[2].enrichIdx = S2.findIndex(x => x.phase === 'enrich');
+LNS[3].S = S3; LNS[3].PHASES = PHASES3; LNS[3].Q = Q3;
+let LN = LNS[1];
+function setLesson(n) {
+  LN = LNS[n]; S = LN.S; PHASES = LN.PHASES; Q = LN.Q; qi = 0; score = {};
+  seen = new Set(store.get('seen' + LN.key, [])); $('#lessonPill').textContent = LN.pill;
+}
+let cur = 0; let seen = new Set(store.get('seen', []));
 function renderJourney() {
   const j = $('#journey'); const ph = S[cur].phase;
   j.innerHTML = `<h3>📖 Lesson Journey</h3>` + PHASES.map(p => {
@@ -1148,7 +1795,7 @@ function renderJourney() {
   $$('[data-go]', j).forEach(e => e.onclick = () => { sfx.click(); go(+e.dataset.go); });
 }
 function go(i) {
-  i = Math.max(0, Math.min(S.length - 1, i)); cur = i; seen.add(i); store.set('seen', [...seen]); store.set('cur', i);
+  i = Math.max(0, Math.min(S.length - 1, i)); cur = i; seen.add(i); store.set('seen' + LN.key, [...seen]); store.set('cur' + LN.key, i);
   clearSims(); $('#overlay').innerHTML = '';
   const s = S[i]; const f = frame(s);
   setGirl(s.girl || 'guide');
@@ -1179,12 +1826,12 @@ async function registerStudent(name, cls) {
   student = { name, cls, at: new Date().toISOString() }; store.set('student', student);
   const local = store.get('roster', []); local.push(student); store.set('roster', local);
   await fbReady; docId = null;
-  if (db) try { const { F } = FB; const r = await F.addDoc(F.collection(db, FB_COLLECTION), { name, cls, lesson: 'Lesson 1', startedAt: F.serverTimestamp(), step: 0 }); docId = r.id; store.set('docId', docId); } catch (e) { console.warn(e); }
+  if (db) try { const { F } = FB; const r = await F.addDoc(F.collection(db, FB_COLLECTION), { name, cls, lesson: 'L1', startedAt: F.serverTimestamp(), step: 0 }); docId = r.id; store.set('docId', docId); } catch (e) { console.warn(e); }
 }
 let saveT;
 function saveProgress(data) {
   if (!db || !docId) return; clearTimeout(saveT);
-  saveT = setTimeout(() => { const { F } = FB; F.setDoc(F.doc(db, FB_COLLECTION, docId), { ...data, stepName: S[cur].step, updatedAt: F.serverTimestamp() }, { merge: true }).catch(e => console.warn(e)); }, 600);
+  saveT = setTimeout(() => { const { F } = FB; F.setDoc(F.doc(db, FB_COLLECTION, docId), { ...data, lesson: LN.tag, stepName: LN.tag + ' · ' + S[cur].step, updatedAt: F.serverTimestamp() }, { merge: true }).catch(e => console.warn(e)); }, 600);
 }
 
 /* ---------- overlay screens ---------- */
@@ -1206,14 +1853,18 @@ function showLessons() {
   clearSims();
   const e = full(`<img src="img/logo.webp" style="width:500px;filter:drop-shadow(0 0 22px rgba(62,232,240,.6));margin-bottom:6px">
     <div style="font-size:28px;margin-bottom:24px">Chapter 9 · Properties of Solutions${student ? ` · <b style="color:#ffc23a">${student.name}</b>` : ''}</div>
-    <div style="display:flex;gap:44px">
+    <div style="display:flex;gap:34px">
       <div class="lcard glass" id="l1"><div><div class="num">LESSON 1</div><h2>Grouping Solutions</h2></div>
         <div style="font-size:22px;color:#a7f3ff">Mixtures · Solutions · Acidic, Neutral & Alkaline · Litmus paper</div>
         <div class="btn green" style="align-self:flex-start">Start ➜</div></div>
-      <div class="lcard glass lock"><div><div class="num">LESSON 2</div><h2>What Is Dissolved in Solutions?</h2></div>
-        <div style="font-size:60px">🔒</div><div class="soon">Coming soon</div></div>
+      <div class="lcard glass" id="l2"><div><div class="num">LESSON 2</div><h2>What Is Dissolved in Solutions?</h2></div>
+        <div style="font-size:22px;color:#a7f3ff">Evaporation · Separating a solution · Solid or gas dissolved</div>
+        <div class="btn green" style="align-self:flex-start">Start ➜</div></div>
+      <div class="lcard glass" id="l3"><div><div class="num">REVISION</div><h2>General Exercise<br>on Chapter 9</h2></div>
+        <div style="font-size:22px;color:#a7f3ff">Questions on both lessons</div>
+        <div class="btn gold" style="align-self:flex-start">Start ➜</div></div>
     </div>`);
-  $('#l1', e).onclick = () => { sfx.click(); $('#overlay').innerHTML = ''; go(store.get('cur', 0)); };
+  [1, 2, 3].forEach(n => { $('#l' + n, e).onclick = () => { sfx.click(); $('#overlay').innerHTML = ''; setLesson(n); go(Math.min(store.get('cur' + LN.key, 0), S.length - 1)); }; });
 }
 $('#fsBtn').onclick = () => {
   sfx.click(); const d = document, el = d.documentElement;
@@ -1230,8 +1881,8 @@ $('#setBtn').onclick = () => {
     <div class="big" style="margin-bottom:20px">⚙️ Settings</div><div class="bx" style="display:flex;flex-direction:column;gap:14px;align-items:center"></div></div></div>`);
   const bx = m.querySelector('.bx'); m.querySelector('.x').onclick = () => m.remove();
   bx.append(
-    btn('↻ Restart Lesson From the Start', '', () => { m.remove(); seen.clear(); store.set('seen', []); qi = 0; score = {}; disc.clear(); Object.keys(placed).forEach(k => delete placed[k]); Object.keys(labDone).forEach(k => delete labDone[k]); go(0); }),
-    btn('👤 Change Student', '', () => { m.remove(); store.set('cur', 0); seen.clear(); store.set('seen', []); qi = 0; score = {}; showRegister(); }),
+    btn('↻ Restart Lesson From the Start', '', () => { m.remove(); seen.clear(); store.set('seen' + LN.key, []); qi = 0; score = {}; disc.clear(); Object.keys(placed).forEach(k => delete placed[k]); Object.keys(labDone).forEach(k => delete labDone[k]); go(0); }),
+    btn('👤 Change Student', '', () => { m.remove(); ['', '2', '3'].forEach(k => { store.set('cur' + k, 0); store.set('seen' + k, []); }); seen.clear(); qi = 0; score = {}; showRegister(); }),
     btn('👩‍🏫 Teacher View', 'gold', () => { m.remove(); teacherView(); })
   );
   $('#overlay').appendChild(m);
@@ -1255,7 +1906,7 @@ async function teacherView() {
   await fbReady; let rows = [];
   if (!db) return bad('Teacher View needs internet — try again');
   try { await FB.auth.authStateReady(); } catch (e) {} if (!FB.auth.currentUser) { const ok = await teacherLogin(); if (!ok) return; }
-  if (db) { try { const { F } = FB; const s = await F.getDocs(F.query(F.collection(db, FB_COLLECTION), F.orderBy('startedAt', 'desc'))); rows = s.docs.map(d => d.data()).map(d => ({ name: d.name, cls: d.cls, at: d.startedAt ? d.startedAt.toDate().toLocaleString() : '', step: d.stepName || '', score: d.score != null ? `${d.score}/${d.total}` : '' })); } catch (e) { toast('Could not read online list'); } }
+  if (db) { try { const { F } = FB; const s = await F.getDocs(F.query(F.collection(db, FB_COLLECTION), F.orderBy('startedAt', 'desc'))); rows = s.docs.map(d => d.data()).map(d => ({ name: d.name, cls: d.cls, at: d.startedAt ? d.startedAt.toDate().toLocaleString() : '', step: d.stepName || '', score: [d.score != null && d.score1 == null ? `L1 ${d.score}/${d.total}` : '', d.score1 ? `L1 ${d.score1}` : '', d.score2 ? `L2 ${d.score2}` : '', d.score3 ? `Ch9 ${d.score3}` : ''].filter(Boolean).join(' · ') })); } catch (e) { toast('Could not read online list'); } }
   else rows = store.get('roster', []).map(r => ({ name: r.name, cls: r.cls, at: new Date(r.at).toLocaleString(), step: '', score: '' }));
   const m = h(`<div class="modalbg"><div class="modal glass" style="width:1150px;max-height:820px;display:flex;flex-direction:column"><button class="ibtn x">✕</button>
     <div class="big" style="text-align:center;margin-bottom:6px">👩‍🏫 Registered Students (${rows.length})</div>
@@ -1273,7 +1924,7 @@ async function teacherView() {
 function esc(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 /* ---------- start ---------- */
-renderJourney.call(null); cur = 0;
+setLesson(1); renderJourney.call(null); cur = 0;
 student ? showLessons() : showRegister();
 </script>
 </body>
